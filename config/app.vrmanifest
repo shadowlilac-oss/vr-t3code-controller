@@ -1,0 +1,17 @@
+{
+  "source": "builtin",
+  "applications": [
+    {
+      "app_key": "t3code.vr.wrist.controller",
+      "launch_type": "binary",
+      "binary_path_windows": "VrT3CodeController.exe",
+      "is_dashboard_overlay": true,
+      "strings": {
+        "en_us": {
+          "name": "T3 Code Wrist Controller",
+          "description": "SteamVR wrist overlay for monitoring and controlling T3 Code threads."
+        }
+      }
+    }
+  ]
+}

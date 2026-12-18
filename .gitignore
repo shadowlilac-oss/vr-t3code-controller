@@ -1,0 +1,11 @@
+bin/
+obj/
+artifacts/
+publish/
+.vs/
+.idea/
+*.user
+*.suo
+*.log
+config/config.local.json
+TestResults/

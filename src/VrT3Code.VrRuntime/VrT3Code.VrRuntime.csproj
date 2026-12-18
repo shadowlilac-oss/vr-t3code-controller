@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>VrT3Code.VrRuntime</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VrT3Code.Domain\VrT3Code.Domain.csproj" />
+    <ProjectReference Include="..\VrT3Code.Rendering\VrT3Code.Rendering.csproj" />
+    <PackageReference Include="OVRSharp" />
+    <PackageReference Include="Vortice.Direct3D11" />
+    <PackageReference Include="SkiaSharp" />
+  </ItemGroup>
+</Project>

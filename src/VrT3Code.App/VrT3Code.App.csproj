@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>VrT3Code.App</RootNamespace>
+    <AssemblyName>VrT3CodeController</AssemblyName>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishSingleFile>false</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VrT3Code.Domain\VrT3Code.Domain.csproj" />
+    <ProjectReference Include="..\VrT3Code.Protocol\VrT3Code.Protocol.csproj" />
+    <ProjectReference Include="..\VrT3Code.Audio\VrT3Code.Audio.csproj" />
+    <ProjectReference Include="..\VrT3Code.Rendering\VrT3Code.Rendering.csproj" />
+    <ProjectReference Include="..\VrT3Code.VrRuntime\VrT3Code.VrRuntime.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\config\app.vrmanifest" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Link="app.vrmanifest" />
+    <None Include="..\..\config\config.example.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Link="config.example.json" />
+  </ItemGroup>
+</Project>

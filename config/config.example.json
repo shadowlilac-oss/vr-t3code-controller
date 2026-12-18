@@ -1,0 +1,23 @@
+{
+  "serverUrl": "http://127.0.0.1:3773",
+  "accessToken": "",
+  "pairingToken": "",
+  "demoMode": false,
+  "desktopPreview": false,
+  "limitsMode": "active",
+  "wrist": {
+    "hand": "left",
+    "widthMeters": 0.24,
+    "curvature": 0.18,
+    "showDotThreshold": 0.62,
+    "hideDotThreshold": 0.44
+  },
+  "voice": {
+    "sampleRateHz": 16000,
+    "preferPcm16": true,
+    "vrcOscMuteMode": "autoMuteWhileRecording",
+    "vrcOscHost": "127.0.0.1",
+    "vrcOscSendPort": 9000,
+    "vrcOscListenPort": 9001
+  }
+}
