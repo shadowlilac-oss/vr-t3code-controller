@@ -5,8 +5,8 @@ using VrT3Code.Domain.State;
 namespace VrT3Code.Protocol.Orchestration;
 
 /// <summary>
-/// Maps T3 Code bounded/live thread projection JSON into authentic interleaved ThreadTurn entries
-/// with paragraph-chunked assistant output and grouped completed tool steps.
+/// Maps T3 Code v2 bounded/live thread projection JSON (OrchestrationV2ThreadProjection)
+/// into interleaved ThreadTurn entries with paragraph-chunked assistant output and grouped tool steps.
 /// </summary>
 public sealed class T3ThreadProjectionMapper
 {
@@ -14,33 +14,54 @@ public sealed class T3ThreadProjectionMapper
 
     public ThreadDetail MapThreadProjection(string threadId, JsonElement root, long nowMs)
     {
-        JsonElement data = root.ValueKind == JsonValueKind.Object &&
-                           T3JsonParsers.TryGetObject(root, out JsonElement inner, "projection", "thread", "snapshot", "data")
-            ? inner
-            : root;
-
+        JsonElement data = UnwrapProjectionRoot(root);
+        Dictionary<string, string> messageTextById = BuildMessageTextLookup(data);
         var turns = new List<ThreadTurn>();
         bool isStreaming = false;
 
-        if (T3JsonParsers.TryGetArray(data, out JsonElement runsArr, "runs", "turns"))
+        // Real T3 Code v2 projection places flattened items in visibleTurnItems[] / turnItems[] alongside runs[].
+        if (T3JsonParsers.TryGetArray(data, out JsonElement visibleArr, "visibleTurnItems", "turnItems") &&
+            visibleArr.GetArrayLength() > 0)
+        {
+            MapProjectedTurnItemsIntoTurns(data, visibleArr, messageTextById, turns, ref isStreaming, nowMs);
+        }
+        else if (T3JsonParsers.TryGetArray(data, out JsonElement runsArr, "runs", "turns") &&
+                 runsArr.GetArrayLength() > 0)
         {
             int idx = 0;
             foreach (JsonElement runEl in runsArr.EnumerateArray())
             {
-                ThreadTurn mapped = MapSingleTurn(runEl, idx, nowMs);
+                ThreadTurn mapped = MapNestedRun(runEl, idx, messageTextById, nowMs);
                 if (mapped.Status == TurnStatus.Running)
                 {
                     isStreaming = true;
                 }
 
-                turns.Add(mapped);
-                idx++;
+                if (mapped.Entries.Count > 0 || runsArr.GetArrayLength() == 1)
+                {
+                    turns.Add(mapped);
+                    idx++;
+                }
             }
         }
         else if (T3JsonParsers.TryGetArray(data, out JsonElement flatItems, "items", "entries"))
         {
-            ThreadTurn synthetic = MapItemsIntoTurn("turn-0", 0, TurnStatus.Completed, DateTimeOffset.UtcNow, null, flatItems, nowMs);
+            ThreadTurn synthetic = MapItemsIntoTurn(
+                "turn-0",
+                0,
+                TurnStatus.Completed,
+                DateTimeOffset.UtcNow,
+                null,
+                flatItems.EnumerateArray(),
+                messageTextById,
+                nowMs);
             turns.Add(synthetic);
+        }
+
+        // Fallback if a thread has messages[] without turnItems[]
+        if (turns.Count == 0 && T3JsonParsers.TryGetArray(data, out JsonElement msgsArr, "messages") && msgsArr.GetArrayLength() > 0)
+        {
+            MapMessagesFallback(msgsArr, turns, ref isStreaming, nowMs);
         }
 
         return new ThreadDetail(threadId, turns, isStreaming, DateTimeOffset.UtcNow);
@@ -54,7 +75,191 @@ public sealed class T3ThreadProjectionMapper
         }
     }
 
-    private ThreadTurn MapSingleTurn(JsonElement runEl, int turnIndex, long nowMs)
+    private static JsonElement UnwrapProjectionRoot(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            return root;
+        }
+
+        JsonElement current = root;
+        for (int depth = 0; depth < 3; depth++)
+        {
+            if (T3JsonParsers.TryGetArray(current, out _, "visibleTurnItems", "turnItems", "runs", "turns", "messages", "items"))
+            {
+                break;
+            }
+
+            if (T3JsonParsers.TryGetObject(current, out JsonElement inner, "projection", "snapshot", "thread", "data"))
+            {
+                current = inner;
+                continue;
+            }
+
+            break;
+        }
+
+        return current;
+    }
+
+    private static Dictionary<string, string> BuildMessageTextLookup(JsonElement data)
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!T3JsonParsers.TryGetArray(data, out JsonElement msgsArr, "messages"))
+        {
+            return map;
+        }
+
+        foreach (JsonElement msg in msgsArr.EnumerateArray())
+        {
+            string? id = T3JsonParsers.ReadString(msg, "id", "messageId");
+            string? text = T3JsonParsers.ReadString(msg, "text", "markdown", "content");
+            if (!string.IsNullOrWhiteSpace(id) && text is not null)
+            {
+                map[id] = text;
+            }
+        }
+
+        return map;
+    }
+
+    private void MapProjectedTurnItemsIntoTurns(
+        JsonElement data,
+        JsonElement projectedArr,
+        Dictionary<string, string> messageTextById,
+        List<ThreadTurn> turns,
+        ref bool isStreaming,
+        long nowMs)
+    {
+        var runMeta = new Dictionary<string, (TurnStatus Status, DateTimeOffset StartedAt, DateTimeOffset? CompletedAt)>(StringComparer.Ordinal);
+        if (T3JsonParsers.TryGetArray(data, out JsonElement runsArr, "runs"))
+        {
+            foreach (JsonElement runEl in runsArr.EnumerateArray())
+            {
+                string? rid = T3JsonParsers.ReadString(runEl, "id", "runId");
+                if (string.IsNullOrWhiteSpace(rid))
+                {
+                    continue;
+                }
+
+                TurnStatus status = ParseTurnStatus(T3JsonParsers.ReadString(runEl, "status", "state"));
+                DateTimeOffset started = T3JsonParsers.ReadTimestamp(runEl, "startedAt", "requestedAt", "createdAt")
+                    ?? DateTimeOffset.UtcNow;
+                DateTimeOffset? completed = T3JsonParsers.ReadTimestamp(runEl, "completedAt", "finishedAt", "endedAt");
+                runMeta[rid] = (status, started, completed);
+            }
+        }
+
+        var buckets = new List<(string RunKey, List<JsonElement> Items)>();
+        var bucketIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+        int syntheticTurnCounter = 0;
+        string? currentSyntheticKey = null;
+
+        foreach (JsonElement row in projectedArr.EnumerateArray())
+        {
+            JsonElement item = row.ValueKind == JsonValueKind.Object &&
+                               T3JsonParsers.TryGetObject(row, out JsonElement unwrapped, "item")
+                ? unwrapped
+                : row;
+
+            string? explicitRunId = T3JsonParsers.ReadString(item, "runId", "turnId");
+            string rawType = (T3JsonParsers.ReadString(item, "type", "kind") ?? string.Empty).ToLowerInvariant();
+            string runKey;
+            if (!string.IsNullOrWhiteSpace(explicitRunId))
+            {
+                runKey = explicitRunId;
+            }
+            else
+            {
+                bool startsTurn = rawType == "user_message" &&
+                                  !string.Equals(T3JsonParsers.ReadString(item, "inputIntent"), "steer", StringComparison.OrdinalIgnoreCase);
+                if (currentSyntheticKey is null || startsTurn)
+                {
+                    syntheticTurnCounter++;
+                    currentSyntheticKey = $"turn-{syntheticTurnCounter}";
+                }
+
+                runKey = currentSyntheticKey;
+            }
+
+            if (!bucketIndex.TryGetValue(runKey, out int idx))
+            {
+                idx = buckets.Count;
+                bucketIndex[runKey] = idx;
+                buckets.Add((runKey, new List<JsonElement>()));
+            }
+
+            buckets[idx].Items.Add(item);
+        }
+
+        for (int i = 0; i < buckets.Count; i++)
+        {
+            (string runKey, List<JsonElement> items) = buckets[i];
+            TurnStatus status = TurnStatus.Completed;
+            DateTimeOffset startedAt = DateTimeOffset.UtcNow;
+            DateTimeOffset? completedAt = null;
+
+            if (runMeta.TryGetValue(runKey, out var meta))
+            {
+                status = meta.Status;
+                startedAt = meta.StartedAt;
+                completedAt = meta.CompletedAt;
+            }
+
+            ThreadTurn turn = MapItemsIntoTurn(runKey, i, status, startedAt, completedAt, items, messageTextById, nowMs);
+            if (turn.Status == TurnStatus.Running || items.Any(it => T3JsonParsers.ReadBool(it, "streaming") == true))
+            {
+                isStreaming = true;
+            }
+
+            if (turn.Entries.Count > 0)
+            {
+                turns.Add(turn);
+            }
+        }
+    }
+
+    private void MapMessagesFallback(
+        JsonElement msgsArr,
+        List<ThreadTurn> turns,
+        ref bool isStreaming,
+        long nowMs)
+    {
+        var entries = new List<TurnEntry>();
+        foreach (JsonElement msg in msgsArr.EnumerateArray())
+        {
+            string id = T3JsonParsers.ReadString(msg, "id") ?? $"msg-{entries.Count}";
+            string role = (T3JsonParsers.ReadString(msg, "role") ?? string.Empty).ToLowerInvariant();
+            string text = T3JsonParsers.ReadString(msg, "text", "content") ?? string.Empty;
+            DateTimeOffset ts = T3JsonParsers.ReadTimestamp(msg, "createdAt", "updatedAt") ?? DateTimeOffset.UtcNow;
+            bool streaming = T3JsonParsers.ReadBool(msg, "streaming") ?? false;
+            if (streaming)
+            {
+                isStreaming = true;
+            }
+
+            if (role == "user")
+            {
+                entries.Add(new TurnEntry(id, TurnEntryKind.UserMessage, ts, Text: text));
+            }
+            else if (role == "assistant")
+            {
+                AssistantTextChunk[] chunks = UpdateParagraphChunks(id, text, nowMs, !streaming);
+                entries.Add(new TurnEntry(id, TurnEntryKind.AssistantMessage, ts, Text: text, Chunks: chunks));
+            }
+        }
+
+        if (entries.Count > 0)
+        {
+            turns.Add(new ThreadTurn("messages", 0, isStreaming ? TurnStatus.Running : TurnStatus.Completed, entries[0].Timestamp, null, null, entries));
+        }
+    }
+
+    private ThreadTurn MapNestedRun(
+        JsonElement runEl,
+        int turnIndex,
+        Dictionary<string, string> messageTextById,
+        long nowMs)
     {
         string turnId = T3JsonParsers.ReadString(runEl, "runId", "turnId", "id") ?? $"turn-{turnIndex}";
         TurnStatus status = ParseTurnStatus(T3JsonParsers.ReadString(runEl, "status", "state"));
@@ -63,7 +268,7 @@ public sealed class T3ThreadProjectionMapper
 
         if (T3JsonParsers.TryGetArray(runEl, out JsonElement itemsArr, "items", "entries", "events"))
         {
-            return MapItemsIntoTurn(turnId, turnIndex, status, startedAt, completedAt, itemsArr, nowMs);
+            return MapItemsIntoTurn(turnId, turnIndex, status, startedAt, completedAt, itemsArr.EnumerateArray(), messageTextById, nowMs);
         }
 
         return new ThreadTurn(turnId, turnIndex, status, startedAt, completedAt, null, Array.Empty<TurnEntry>());
@@ -75,18 +280,19 @@ public sealed class T3ThreadProjectionMapper
         TurnStatus status,
         DateTimeOffset startedAt,
         DateTimeOffset? completedAt,
-        JsonElement itemsArr,
+        IEnumerable<JsonElement> items,
+        Dictionary<string, string> messageTextById,
         long nowMs)
     {
         var entries = new List<TurnEntry>();
         var pendingToolGroup = new List<ToolStepItem>();
         int groupIndex = 0;
 
-        foreach (JsonElement itemEl in itemsArr.EnumerateArray())
+        foreach (JsonElement itemEl in items)
         {
             string entryId = T3JsonParsers.ReadString(itemEl, "itemId", "id") ?? $"{turnId}-item-{entries.Count}";
             string rawType = (T3JsonParsers.ReadString(itemEl, "type", "kind") ?? string.Empty).ToLowerInvariant();
-            DateTimeOffset ts = T3JsonParsers.ReadTimestamp(itemEl, "timestamp", "createdAt", "updatedAt") ?? startedAt;
+            DateTimeOffset ts = T3JsonParsers.ReadTimestamp(itemEl, "startedAt", "timestamp", "createdAt", "updatedAt") ?? startedAt;
 
             if (TryMapToolStep(itemEl, entryId, rawType, ts, out ToolStepItem? toolStep))
             {
@@ -113,16 +319,17 @@ public sealed class T3ThreadProjectionMapper
             switch (rawType)
             {
                 case "user_message":
-                    bool isSteered = T3JsonParsers.ReadBool(itemEl, "isSteered", "steered") ?? false;
+                    string intent = (T3JsonParsers.ReadString(itemEl, "inputIntent") ?? string.Empty).ToLowerInvariant();
+                    bool isSteered = intent == "steer" || (T3JsonParsers.ReadBool(itemEl, "isSteered", "steered") ?? false);
                     entries.Add(new TurnEntry(
                         entryId,
                         isSteered ? TurnEntryKind.SteeredMessage : TurnEntryKind.UserMessage,
                         ts,
-                        Text: ExtractText(itemEl)));
+                        Text: ExtractText(itemEl, messageTextById)));
                     break;
 
                 case "reasoning":
-                    string reasoning = ExtractText(itemEl);
+                    string reasoning = ExtractText(itemEl, messageTextById);
                     if (!string.IsNullOrWhiteSpace(reasoning))
                     {
                         entries.Add(new TurnEntry(entryId, TurnEntryKind.Reasoning, ts, Text: reasoning));
@@ -136,10 +343,16 @@ public sealed class T3ThreadProjectionMapper
 
                 case "assistant_message":
                 case "proposed_plan":
-                    string markdown = ExtractText(itemEl);
-                    bool itemCompleted = status != TurnStatus.Running ||
-                                         (T3JsonParsers.ReadBool(itemEl, "completed", "isComplete") ?? false);
-                    var chunks = UpdateParagraphChunks(entryId, markdown, nowMs, itemCompleted);
+                    string markdown = ExtractText(itemEl, messageTextById);
+                    if (string.IsNullOrWhiteSpace(markdown))
+                    {
+                        break;
+                    }
+
+                    bool itemStreaming = T3JsonParsers.ReadBool(itemEl, "streaming") ?? false;
+                    bool itemCompleted = !itemStreaming &&
+                                         (status != TurnStatus.Running || (T3JsonParsers.ReadBool(itemEl, "completed", "isComplete") ?? true));
+                    AssistantTextChunk[] chunks = UpdateParagraphChunks(entryId, markdown, nowMs, itemCompleted);
                     entries.Add(new TurnEntry(
                         entryId,
                         TurnEntryKind.AssistantMessage,
@@ -149,6 +362,7 @@ public sealed class T3ThreadProjectionMapper
                     break;
 
                 case "run_interrupt_result":
+                case "run_interrupt_request":
                     entries.Add(new TurnEntry(
                         entryId,
                         TurnEntryKind.SystemNotice,
@@ -157,25 +371,30 @@ public sealed class T3ThreadProjectionMapper
                     break;
 
                 case "error":
+                    string? nestedFailure = T3JsonParsers.TryGetObject(itemEl, out JsonElement failureObj, "failure")
+                        ? T3JsonParsers.ReadString(failureObj, "message", "detail", "code")
+                        : null;
                     entries.Add(new TurnEntry(
                         entryId,
                         TurnEntryKind.SystemNotice,
                         ts,
-                        Text: T3JsonParsers.ReadString(itemEl, "message", "error", "text") ?? "Run failed",
+                        Text: nestedFailure ?? T3JsonParsers.ReadString(itemEl, "message", "error", "text") ?? "Run failed",
                         IsError: true));
                     break;
 
                 case "system_notice":
-                    entries.Add(new TurnEntry(
-                        entryId,
-                        TurnEntryKind.SystemNotice,
-                        ts,
-                        Text: ExtractText(itemEl)));
+                case "notification":
+                    string notice = T3JsonParsers.ReadString(itemEl, "message", "title", "text", "summary") ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(notice))
+                    {
+                        entries.Add(new TurnEntry(entryId, TurnEntryKind.SystemNotice, ts, Text: notice));
+                    }
+
                     break;
 
                 case "approval_request":
-                    string decision = T3JsonParsers.ReadString(itemEl, "decision", "outcome") ?? "Pending approval";
-                    string title = T3JsonParsers.ReadString(itemEl, "title", "command") ?? "Action";
+                    string decision = T3JsonParsers.ReadString(itemEl, "decision", "outcome", "status") ?? "Approval";
+                    string title = T3JsonParsers.ReadString(itemEl, "prompt", "reason", "title", "command", "requestKind") ?? "Action";
                     entries.Add(new TurnEntry(
                         entryId,
                         TurnEntryKind.ApprovalOutcome,
@@ -252,7 +471,8 @@ public sealed class T3ThreadProjectionMapper
             "file_search" => ToolStepKind.Search,
             "web_search" => ToolStepKind.Search,
             "file_read" => ToolStepKind.Read,
-            "tool_call" => InferToolKindFromName(T3JsonParsers.ReadString(itemEl, "toolName", "name")),
+            "tool_call" or "dynamic_tool" => InferToolKindFromName(T3JsonParsers.ReadString(itemEl, "toolName", "name")),
+            "subagent" => ToolStepKind.Other,
             _ => null,
         };
 
@@ -263,15 +483,28 @@ public sealed class T3ThreadProjectionMapper
         }
 
         string rawStatus = (T3JsonParsers.ReadString(itemEl, "status", "state") ?? "completed").ToLowerInvariant();
+        bool failedOutput = T3JsonParsers.ReadBool(itemEl, "outputIndicatesFailure") ?? false;
         ToolStepStatus stepStatus = rawStatus switch
         {
             "running" or "in_progress" or "pending" => ToolStepStatus.Running,
             "error" or "failed" => ToolStepStatus.Error,
-            _ => ToolStepStatus.Done,
+            _ => failedOutput ? ToolStepStatus.Error : ToolStepStatus.Done,
         };
 
-        string label = T3JsonParsers.ReadString(itemEl, "command", "filePath", "path", "query", "title", "toolName")
-            ?? rawType;
+        string label = T3JsonParsers.ReadString(
+                           itemEl,
+                           "description",
+                           "input",
+                           "command",
+                           "fileName",
+                           "filePath",
+                           "path",
+                           "pattern",
+                           "query",
+                           "title",
+                           "toolName",
+                           "prompt")
+                       ?? rawType;
         string? detail = T3JsonParsers.ReadString(itemEl, "output", "summary", "error", "detail");
         DateTimeOffset? doneAt = T3JsonParsers.ReadTimestamp(itemEl, "completedAt", "endedAt");
 
@@ -313,13 +546,13 @@ public sealed class T3ThreadProjectionMapper
     private static TurnEntry MapTaskList(JsonElement itemEl, string entryId, DateTimeOffset ts)
     {
         var tasks = new List<TaskChecklistItem>();
-        if (T3JsonParsers.TryGetArray(itemEl, out JsonElement arr, "items", "tasks", "todos"))
+        if (T3JsonParsers.TryGetArray(itemEl, out JsonElement arr, "steps", "items", "tasks", "todos"))
         {
             int idx = 0;
             foreach (JsonElement tEl in arr.EnumerateArray())
             {
                 string id = T3JsonParsers.ReadString(tEl, "id") ?? $"{entryId}-t{idx}";
-                string title = T3JsonParsers.ReadString(tEl, "title", "content", "text") ?? $"Task {idx + 1}";
+                string title = T3JsonParsers.ReadString(tEl, "text", "title", "content") ?? $"Task {idx + 1}";
                 string st = (T3JsonParsers.ReadString(tEl, "status", "state") ?? string.Empty).ToLowerInvariant();
                 bool done = st is "done" or "completed" || (T3JsonParsers.ReadBool(tEl, "completed", "done") ?? false);
                 bool inProgress = !done && st is "in_progress" or "running" or "active";
@@ -328,13 +561,25 @@ public sealed class T3ThreadProjectionMapper
             }
         }
 
-        string listTitle = T3JsonParsers.ReadString(itemEl, "title", "label") ?? "Tasks";
+        string listTitle = T3JsonParsers.ReadString(itemEl, "explanation", "title", "label") ?? "Tasks";
         return new TurnEntry(entryId, TurnEntryKind.TaskList, ts, Tasks: tasks, TaskListTitle: listTitle);
     }
 
-    private static string ExtractText(JsonElement el)
+    private static string ExtractText(JsonElement el, Dictionary<string, string> messageTextById)
     {
-        return T3JsonParsers.ReadString(el, "text", "markdown", "content", "message", "summary") ?? string.Empty;
+        string direct = T3JsonParsers.ReadString(el, "text", "markdown", "content", "message", "summary") ?? string.Empty;
+        if (!string.IsNullOrEmpty(direct))
+        {
+            return direct;
+        }
+
+        string? msgId = T3JsonParsers.ReadString(el, "messageId");
+        if (!string.IsNullOrWhiteSpace(msgId) && messageTextById.TryGetValue(msgId, out string? restored))
+        {
+            return restored;
+        }
+
+        return string.Empty;
     }
 
     private static TurnStatus ParseTurnStatus(string? raw)
@@ -345,7 +590,7 @@ public sealed class T3ThreadProjectionMapper
         }
 
         string lower = raw.ToLowerInvariant();
-        if (lower.Contains("running", StringComparison.Ordinal) || lower.Contains("active", StringComparison.Ordinal) || lower.Contains("working", StringComparison.Ordinal))
+        if (lower.Contains("running", StringComparison.Ordinal) || lower.Contains("active", StringComparison.Ordinal) || lower.Contains("working", StringComparison.Ordinal) || lower.Contains("starting", StringComparison.Ordinal) || lower.Contains("preparing", StringComparison.Ordinal))
         {
             return TurnStatus.Running;
         }

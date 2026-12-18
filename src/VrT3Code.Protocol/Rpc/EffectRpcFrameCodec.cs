@@ -32,6 +32,7 @@ public static class EffectRpcFrameCodec
             ["id"] = requestId,
             ["tag"] = methodTag,
             ["payload"] = payload ?? new JsonObject(),
+            ["headers"] = new JsonArray(),
         };
 
         return obj.ToJsonString();
@@ -54,6 +55,7 @@ public static class EffectRpcFrameCodec
         {
             ["_tag"] = "Interrupt",
             ["requestId"] = requestId,
+            ["interruptors"] = new JsonArray(),
         };
 
         return obj.ToJsonString();

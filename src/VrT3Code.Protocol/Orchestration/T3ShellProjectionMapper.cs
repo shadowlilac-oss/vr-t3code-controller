@@ -182,6 +182,11 @@ public static class T3ShellProjectionMapper
 
         foreach (JsonElement el in arr.EnumerateArray())
         {
+            if (!IsListedActiveThread(el))
+            {
+                continue;
+            }
+
             string threadId = T3JsonParsers.ReadString(el, "id", "threadId") ?? Guid.NewGuid().ToString("N");
             string projectId = T3JsonParsers.ReadString(el, "projectId") ?? "default";
             string envId = T3JsonParsers.ReadString(el, "environmentId") ?? defaultEnvId;
@@ -228,10 +233,19 @@ public static class T3ShellProjectionMapper
             ThreadActivityStatus status = ResolveThreadStatus(el, threadPendingCount);
             DateTimeOffset updatedAt = T3JsonParsers.ReadTimestamp(el, "updatedAt", "lastActivityAt", "createdAt")
                 ?? DateTimeOffset.UtcNow;
-            DateTimeOffset? startedAt = T3JsonParsers.ReadTimestamp(el, "activeTurnStartedAt", "runStartedAt", "startedAt");
+            DateTimeOffset? startedAt = T3JsonParsers.ReadTimestamp(
+                el,
+                "activityRunStartedAt",
+                "latestRunStartedAt",
+                "activeTurnStartedAt",
+                "runStartedAt",
+                "startedAt");
             bool unread = T3JsonParsers.ReadBool(el, "hasUnread", "unread") ?? false;
             string? settledOverride = T3JsonParsers.ReadString(el, "settledOverride");
-            bool isSettled = string.Equals(settledOverride, "settled", StringComparison.OrdinalIgnoreCase) ||
+            DateTimeOffset? snoozedUntil = T3JsonParsers.ReadTimestamp(el, "snoozedUntil");
+            bool isSnoozed = snoozedUntil.HasValue && snoozedUntil.Value > DateTimeOffset.UtcNow;
+            bool isSettled = isSnoozed ||
+                             string.Equals(settledOverride, "settled", StringComparison.OrdinalIgnoreCase) ||
                              (string.IsNullOrEmpty(settledOverride) && T3JsonParsers.ReadTimestamp(el, "settledAt").HasValue);
             string? providerLabelOverride = T3JsonParsers.ReadString(el, "providerLabel", "providerDisplayName") ?? rawProvider;
 
@@ -258,6 +272,63 @@ public static class T3ShellProjectionMapper
         return list;
     }
 
+    private static bool IsListedActiveThread(JsonElement el)
+    {
+        if (T3JsonParsers.ReadTimestamp(el, "archivedAt").HasValue ||
+            T3JsonParsers.ReadTimestamp(el, "deletedAt").HasValue)
+        {
+            return false;
+        }
+
+        // Mirror T3 Code's isListedThreadLineage: hide subagents, side chats, and workflow steps.
+        if (T3JsonParsers.TryGetObject(el, out JsonElement lineage, "lineage"))
+        {
+            string? rel = T3JsonParsers.ReadString(lineage, "relationshipToParent");
+            if (string.Equals(rel, "subagent", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if ((T3JsonParsers.ReadBool(lineage, "sideChat") ?? false) ||
+                (T3JsonParsers.ReadBool(lineage, "workflowStep") ?? false))
+            {
+                return false;
+            }
+        }
+
+        // Hide delegated child threads and departed handoff copies.
+        if (T3JsonParsers.TryGetObject(el, out _, "delegatedFrom"))
+        {
+            return false;
+        }
+
+        if (T3JsonParsers.TryGetObject(el, out JsonElement handoff, "handoff") &&
+            string.Equals(T3JsonParsers.ReadString(handoff, "state"), "departed", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        // Exclude settled and currently snoozed threads from the wrist bar.
+        DateTimeOffset? snoozedUntil = T3JsonParsers.ReadTimestamp(el, "snoozedUntil");
+        if (snoozedUntil.HasValue && snoozedUntil.Value > DateTimeOffset.UtcNow)
+        {
+            return false;
+        }
+
+        string? settledOverride = T3JsonParsers.ReadString(el, "settledOverride");
+        if (string.Equals(settledOverride, "settled", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(settledOverride) && T3JsonParsers.ReadTimestamp(el, "settledAt").HasValue)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
     private static int ExtractPendingRequestsFromThread(
         JsonElement threadEl,
         string threadId,
@@ -270,6 +341,24 @@ public static class T3ShellProjectionMapper
         List<PendingInputItem> target)
     {
         int count = 0;
+        if (T3JsonParsers.TryGetObject(threadEl, out JsonElement singleReq, "pendingRuntimeRequest"))
+        {
+            PendingInputItem? mappedSingle = MapSinglePendingRequest(
+                singleReq,
+                threadId,
+                threadTitle,
+                projectName,
+                monogram,
+                accentHex,
+                envName,
+                provider);
+            if (mappedSingle is not null)
+            {
+                target.Add(mappedSingle);
+                count++;
+            }
+        }
+
         if (T3JsonParsers.TryGetArray(threadEl, out JsonElement pendingArr, "pendingRequests", "pendingInputs", "pendingApprovals"))
         {
             foreach (JsonElement reqEl in pendingArr.EnumerateArray())
@@ -283,7 +372,7 @@ public static class T3ShellProjectionMapper
                     accentHex,
                     envName,
                     provider);
-                if (mapped is not null)
+                if (mapped is not null && !target.Any(x => x.RequestId == mapped.RequestId))
                 {
                     target.Add(mapped);
                     count++;
@@ -430,7 +519,18 @@ public static class T3ShellProjectionMapper
 
     private static ThreadActivityStatus ResolveThreadStatus(JsonElement el, int pendingCount)
     {
-        string raw = (T3JsonParsers.ReadString(el, "status", "activityState", "runStatus", "state") ?? string.Empty).ToLowerInvariant();
+        if (T3JsonParsers.TryGetObject(el, out JsonElement pendingObj, "pendingRuntimeRequest"))
+        {
+            string pKind = (T3JsonParsers.ReadString(pendingObj, "kind") ?? string.Empty).ToLowerInvariant();
+            if (pKind.Contains("approval", StringComparison.Ordinal))
+            {
+                return ThreadActivityStatus.NeedsApproval;
+            }
+
+            return ThreadActivityStatus.NeedsInput;
+        }
+
+        string raw = (T3JsonParsers.ReadString(el, "activityRunStatus", "status", "activityState", "runStatus", "state") ?? string.Empty).ToLowerInvariant();
         if (raw.Contains("approval", StringComparison.Ordinal))
         {
             return ThreadActivityStatus.NeedsApproval;
@@ -446,7 +546,7 @@ public static class T3ShellProjectionMapper
             return ThreadActivityStatus.NeedsInput;
         }
 
-        if (raw.Contains("running", StringComparison.Ordinal) || raw.Contains("working", StringComparison.Ordinal) || raw.Contains("starting", StringComparison.Ordinal))
+        if (raw.Contains("running", StringComparison.Ordinal) || raw.Contains("working", StringComparison.Ordinal) || raw.Contains("starting", StringComparison.Ordinal) || raw.Contains("preparing", StringComparison.Ordinal))
         {
             return ThreadActivityStatus.Working;
         }
@@ -457,6 +557,11 @@ public static class T3ShellProjectionMapper
         }
 
         if (raw.Contains("complete", StringComparison.Ordinal) || raw.Contains("done", StringComparison.Ordinal) || raw.Contains("settled", StringComparison.Ordinal))
+        {
+            return ThreadActivityStatus.Done;
+        }
+
+        if (T3JsonParsers.ReadTimestamp(el, "latestRunCompletedAt").HasValue)
         {
             return ThreadActivityStatus.Done;
         }

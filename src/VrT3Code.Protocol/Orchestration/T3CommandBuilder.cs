@@ -10,11 +10,17 @@ namespace VrT3Code.Protocol.Orchestration;
 public static class T3CommandBuilder
 {
     public const string MethodServerGetConfig = "server.getConfig";
+    public const string MethodSubscribeServerConfig = "subscribeServerConfig";
     public const string MethodSubscribeShell = "orchestration.subscribeShell";
     public const string MethodSubscribeThread = "orchestration.subscribeThread";
     public const string MethodDispatchCommand = "orchestration.dispatchCommand";
     public const string MethodLaunchThread = "orchestration.launchThread";
     public const string MethodForceStopThread = "orchestration.forceStopThread";
+
+    public static JsonObject BuildSubscribeServerConfigPayload() => new()
+    {
+        ["omitKeybindings"] = true,
+    };
 
     public static JsonObject BuildSubscribeShellPayload() => new();
 

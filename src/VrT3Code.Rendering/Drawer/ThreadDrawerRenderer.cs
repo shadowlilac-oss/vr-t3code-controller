@@ -25,8 +25,8 @@ public static class ThreadDrawerRenderer
         T3Fonts fonts,
         HitZoneRegistry hitZones)
     {
-        ThreadSummary? thread = snapshot.Threads.FirstOrDefault(t => t.ThreadId == uiState.SelectedThreadId)
-            ?? (snapshot.Threads.Count > 0 ? snapshot.Threads[0] : null);
+        ThreadSummary? thread = snapshot.Threads.FirstOrDefault(t => !t.IsSettled && t.ThreadId == uiState.SelectedThreadId)
+            ?? snapshot.Threads.FirstOrDefault(t => !t.IsSettled);
 
         DrawHeader(canvas, thread, snapshot.PendingInputs.Count, hoveredZoneId, fonts, hitZones);
 

@@ -230,13 +230,22 @@ public sealed class T3LiveBackend : IT3Backend
                 UpdateConnectionStatus(true, session.Environment.Label);
 
                 await FetchServerConfigViaRpcAsync(rpc, cancellationToken);
+                _ = await rpc.SubscribeAsync(
+                    T3CommandBuilder.MethodSubscribeServerConfig,
+                    T3CommandBuilder.BuildSubscribeServerConfigPayload(),
+                    chunk =>
+                    {
+                        ApplyServerConfigChunk(chunk);
+                        return ValueTask.CompletedTask;
+                    },
+                    cancellationToken);
+
                 await rpc.SubscribeAsync(
                     T3CommandBuilder.MethodSubscribeShell,
                     T3CommandBuilder.BuildSubscribeShellPayload(),
-                    chunk =>
+                    async chunk =>
                     {
-                        ApplyShellJson(chunk, session.Environment.EnvironmentId, session.Environment.Label);
-                        return ValueTask.CompletedTask;
+                        await HandleShellStreamChunkAsync(chunk, session, cancellationToken);
                     },
                     cancellationToken);
 
@@ -311,10 +320,9 @@ public sealed class T3LiveBackend : IT3Backend
         _threadSubRequestId = await rpc.SubscribeAsync(
             T3CommandBuilder.MethodSubscribeThread,
             T3CommandBuilder.BuildSubscribeThreadPayload(threadId),
-            chunk =>
+            async chunk =>
             {
-                ApplyThreadJson(threadId, chunk);
-                return ValueTask.CompletedTask;
+                await HandleThreadStreamChunkAsync(threadId, chunk, cancellationToken);
             },
             cancellationToken);
     }
@@ -367,33 +375,116 @@ public sealed class T3LiveBackend : IT3Backend
         try
         {
             JsonElement config = await rpc.CallAsync(T3CommandBuilder.MethodServerGetConfig, new JsonObject(), cancellationToken);
-            var usage = T3ShellProjectionMapper.MapServerConfigUsageLimits(config);
-            var providers = T3ShellProjectionMapper.MapServerConfigProviders(config);
-
-            BackendSnapshot updated;
-            lock (_stateLock)
-            {
-                var mergedUsage = new Dictionary<ProviderKind, ProviderUsageSnapshot>(_snapshot.UsageByProvider);
-                foreach (KeyValuePair<ProviderKind, ProviderUsageSnapshot> kv in usage)
-                {
-                    mergedUsage[kv.Key] = kv.Value;
-                }
-
-                updated = _snapshot with
-                {
-                    Providers = providers.Count > 0 ? providers : _snapshot.Providers,
-                    UsageByProvider = mergedUsage,
-                    UpdatedAt = DateTimeOffset.UtcNow,
-                };
-                _snapshot = updated;
-            }
-
-            SnapshotChanged?.Invoke(updated);
+            ApplyServerConfigPayload(config);
         }
         catch
         {
-            // Server config limits are optional if endpoint returns sparse config.
+            // Server config stream will still deliver providers and usage limits.
         }
+    }
+
+    private void ApplyServerConfigChunk(JsonElement chunk)
+    {
+        if (chunk.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        if (T3JsonParsers.TryGetObject(chunk, out JsonElement configObj, "config"))
+        {
+            ApplyServerConfigPayload(configObj);
+            return;
+        }
+
+        if (T3JsonParsers.TryGetArray(chunk, out _, "providers", "providerInstances", "usageLimitSources"))
+        {
+            ApplyServerConfigPayload(chunk);
+        }
+    }
+
+    private void ApplyServerConfigPayload(JsonElement config)
+    {
+        var usage = T3ShellProjectionMapper.MapServerConfigUsageLimits(config);
+        var providers = T3ShellProjectionMapper.MapServerConfigProviders(config);
+        if (providers.Count == 0 && usage.Count == 0)
+        {
+            return;
+        }
+
+        BackendSnapshot updated;
+        lock (_stateLock)
+        {
+            var mergedUsage = new Dictionary<ProviderKind, ProviderUsageSnapshot>(_snapshot.UsageByProvider);
+            foreach (KeyValuePair<ProviderKind, ProviderUsageSnapshot> kv in usage)
+            {
+                mergedUsage[kv.Key] = kv.Value;
+            }
+
+            updated = _snapshot with
+            {
+                Providers = providers.Count > 0 ? providers : _snapshot.Providers,
+                UsageByProvider = mergedUsage,
+                UpdatedAt = DateTimeOffset.UtcNow,
+            };
+            _snapshot = updated;
+        }
+
+        SnapshotChanged?.Invoke(updated);
+    }
+
+    private async ValueTask HandleShellStreamChunkAsync(
+        JsonElement chunk,
+        T3AuthSession session,
+        CancellationToken cancellationToken)
+    {
+        string? kind = T3JsonParsers.ReadString(chunk, "kind");
+        if (string.IsNullOrEmpty(kind) || string.Equals(kind, "snapshot", StringComparison.Ordinal))
+        {
+            // T3 Code emits a follow-up snapshot with resolvedRepositoryIdentityRoots and an empty threads array.
+            // Never overwrite hydrated threads with that partial project-identity follow-up.
+            if (chunk.ValueKind == JsonValueKind.Object &&
+                chunk.TryGetProperty("resolvedRepositoryIdentityRoots", out _) &&
+                T3JsonParsers.TryGetObject(chunk, out JsonElement snapObj, "snapshot") &&
+                T3JsonParsers.TryGetArray(snapObj, out JsonElement threadsArr, "threads") &&
+                threadsArr.GetArrayLength() == 0 &&
+                CurrentSnapshot.Threads.Count > 0)
+            {
+                return;
+            }
+
+            ApplyShellJson(chunk, session.Environment.EnvironmentId, session.Environment.Label);
+            return;
+        }
+
+        if (string.Equals(kind, "synchronized", StringComparison.Ordinal) ||
+            string.Equals(kind, "cursor", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        // Incremental shell update (thread.updated, thread.patched, thread.removed, project.updated/removed).
+        await FetchInitialShellHttpAsync(session, cancellationToken);
+    }
+
+    private async ValueTask HandleThreadStreamChunkAsync(
+        string threadId,
+        JsonElement chunk,
+        CancellationToken cancellationToken)
+    {
+        string? kind = T3JsonParsers.ReadString(chunk, "kind");
+        if (string.IsNullOrEmpty(kind) || string.Equals(kind, "snapshot", StringComparison.Ordinal))
+        {
+            ApplyThreadJson(threadId, chunk);
+            return;
+        }
+
+        if (string.Equals(kind, "synchronized", StringComparison.Ordinal) ||
+            string.Equals(kind, "cursor", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        await FetchBoundedThreadHttpAsync(threadId, cancellationToken);
     }
 
     private void ApplyShellJson(JsonElement element, string envId, string envLabel)

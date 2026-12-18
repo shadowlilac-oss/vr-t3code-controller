@@ -25,6 +25,7 @@ public sealed class EffectRpcFrameCodecTests
         Assert.Contains("\"_tag\":\"Request\"", req);
         Assert.Contains("\"id\":\"42\"", req);
         Assert.Contains("\"tag\":\"server.getConfig\"", req);
+        Assert.Contains("\"headers\":[]", req);
 
         EffectRpcServerFrame chunk = EffectRpcFrameCodec.DecodeServerFrame(
             """{"_tag":"Chunk","requestId":"7","values":[{"ok":true},{"count":2}]}""");
