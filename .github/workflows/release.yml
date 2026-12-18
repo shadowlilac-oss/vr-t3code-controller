@@ -2,42 +2,59 @@ name: Release
 
 on:
   push:
+    branches: [ main ]
     tags:
       - "v*"
   workflow_dispatch:
     inputs:
+      bump:
+        description: "Automatic SemVer bump strategy"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
       tag:
-        description: "Release version tag (e.g. v0.1.0)"
-        required: true
+        description: "Optional explicit version tag override (e.g. v1.0.0)"
+        required: false
+        default: ""
         type: string
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
 jobs:
-  release-win-x64:
+  verify-and-release:
     runs-on: windows-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET 8
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
 
-      - name: Resolve version
-        id: meta
-        shell: pwsh
-        run: |
-          $tag = if ("${{ inputs.tag }}" -ne "") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
-          $ver = $tag.TrimStart("v")
-          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-
       - name: Verify architecture gates
         shell: pwsh
         run: ./tools/verify-architecture.ps1
+
+      - name: Resolve semantic version
+        id: meta
+        shell: pwsh
+        run: |
+          ./tools/resolve-version.ps1 `
+            -ExplicitTag "${{ inputs.tag }}" `
+            -BumpOverride "${{ inputs.bump || 'auto' }}"
 
       - name: Restore, build, and test
         shell: pwsh
@@ -49,10 +66,12 @@ jobs:
       - name: Publish self-contained win-x64 bundle and installer
         shell: pwsh
         run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $ver = "${{ steps.meta.outputs.version }}"
           $outDir = "artifacts/release/win-x64"
-          $zipPath = "artifacts/release/vr-t3code-controller-${{ steps.meta.outputs.tag }}-win-x64.zip"
-          $exeCopy = "artifacts/release/VrT3CodeController-${{ steps.meta.outputs.tag }}-win-x64.exe"
-          $setupBase = "VrT3CodeController-Setup-${{ steps.meta.outputs.tag }}-win-x64"
+          $zipPath = "artifacts/release/vr-t3code-controller-$tag-win-x64.zip"
+          $exeCopy = "artifacts/release/VrT3CodeController-$tag-win-x64.exe"
+          $setupBase = "VrT3CodeController-Setup-$tag-win-x64"
           $setupPath = "artifacts/release/$setupBase.exe"
 
           dotnet publish src/VrT3Code.App/VrT3Code.App.csproj `
@@ -63,13 +82,14 @@ jobs:
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:IncludeAllContentForSelfExtract=true `
             -p:DebugType=none `
-            -p:Version=${{ steps.meta.outputs.version }} `
+            -p:Version=$ver `
             -o $outDir
 
           Copy-Item "$outDir/VrT3CodeController.exe" $exeCopy
           Compress-Archive -Path "$outDir/*" -DestinationPath $zipPath -Force
 
-          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue)?.Source
+          $cmd = Get-Command iscc -ErrorAction SilentlyContinue
+          $iscc = if ($cmd) { $cmd.Source } else { $null }
           if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
             $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           }
@@ -81,7 +101,7 @@ jobs:
           $publishAbs = (Resolve-Path $outDir).Path
           $releaseAbs = (Resolve-Path "artifacts/release").Path
           & $iscc `
-            "/DAppVersion=${{ steps.meta.outputs.version }}" `
+            "/DAppVersion=$ver" `
             "/DPublishDir=$publishAbs" `
             "/DOutputDir=$releaseAbs" `
             "/DOutputBaseName=$setupBase" `
@@ -93,11 +113,34 @@ jobs:
           }
           $hashes | Out-File -FilePath "artifacts/release/SHA256SUMS.txt" -Encoding ascii
 
+      - name: Upload workflow build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vr-t3code-controller-${{ steps.meta.outputs.tag }}-win-x64
+          path: |
+            artifacts/release/VrT3CodeController-Setup-${{ steps.meta.outputs.tag }}-win-x64.exe
+            artifacts/release/vr-t3code-controller-${{ steps.meta.outputs.tag }}-win-x64.zip
+            artifacts/release/VrT3CodeController-${{ steps.meta.outputs.tag }}-win-x64.exe
+            artifacts/release/SHA256SUMS.txt
+          retention-days: 14
+
+      - name: Push version tag
+        if: steps.meta.outputs.should_release == 'true' && steps.meta.outputs.create_tag == 'true'
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a $tag -m "Release $tag"
+          git push origin $tag
+
       - name: Create GitHub Release
+        if: steps.meta.outputs.should_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.tag }}
+          make_latest: true
           generate_release_notes: true
           files: |
             artifacts/release/VrT3CodeController-Setup-${{ steps.meta.outputs.tag }}-win-x64.exe

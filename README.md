@@ -17,7 +17,7 @@ Control [T3 Code](https://github.com/pingdotgg/t3code) from your wrist in SteamV
 
 ## Install
 
-1. Download the Windows setup installer from [Releases](../../releases).
+1. Download the Windows setup installer from [Releases](https://github.com/shadowlilac-oss/vr-t3code-controller/releases/latest).
 2. Run the installer. You can check the box to register SteamVR auto-launch during setup.
 3. Open T3 Code VR Wrist Controller from the Start Menu.
 
