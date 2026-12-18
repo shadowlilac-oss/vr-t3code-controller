@@ -12,7 +12,7 @@ public sealed class DesktopPreviewHost : IOverlayRuntimeHost
 {
     private readonly string _windowTitle;
 
-    public DesktopPreviewHost(string windowTitle = "T3 Code VR Wrist Controller")
+    public DesktopPreviewHost(string windowTitle = "VR Wrist Controller")
     {
         _windowTitle = windowTitle;
     }

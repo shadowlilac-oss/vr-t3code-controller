@@ -30,7 +30,7 @@ public sealed class OpenVrLaserPointer : IDisposable
         var texture = new D3D11DynamicTexture(d3dDevice, TextureWidth, TextureHeight);
         UploadLaserGradient(texture);
 
-        var panel = OpenVrOverlayPanel.Create(LaserOverlayKey, "T3 Code Wrist Pointer", widthMeters: 0.20f, curvature: 0f, sortOrder: 3);
+        var panel = OpenVrOverlayPanel.Create(LaserOverlayKey, "VR Wrist Pointer", widthMeters: 0.20f, curvature: 0f, sortOrder: 3);
         panel.SubmitD3D11Texture(texture.NativePointer);
         panel.SetVisibilityAndAlpha(false, 0f);
         return new OpenVrLaserPointer(texture, panel);

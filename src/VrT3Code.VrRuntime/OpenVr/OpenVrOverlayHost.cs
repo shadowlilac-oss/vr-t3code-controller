@@ -91,8 +91,8 @@ public sealed class OpenVrOverlayHost : IOverlayRuntimeHost
         _topBarTexture = new D3D11DynamicTexture(_d3dDevice, PanelMetrics.TopBarWidth, PanelMetrics.TopBarHeight);
         _drawerTexture = new D3D11DynamicTexture(_d3dDevice, PanelMetrics.DrawerWidth, PanelMetrics.DrawerHeight);
 
-        _topBarPanel = OpenVrOverlayPanel.Create(TopBarOverlayKey, "T3 Code Wrist Top Bar", _options.WidthMeters, _options.Curvature, sortOrder: 2);
-        _drawerPanel = OpenVrOverlayPanel.Create(DrawerOverlayKey, "T3 Code Wrist Drawer", _options.WidthMeters, _options.Curvature, sortOrder: 1);
+        _topBarPanel = OpenVrOverlayPanel.Create(TopBarOverlayKey, "VR Wrist Top Bar", _options.WidthMeters, _options.Curvature, sortOrder: 2);
+        _drawerPanel = OpenVrOverlayPanel.Create(DrawerOverlayKey, "VR Wrist Drawer", _options.WidthMeters, _options.Curvature, sortOrder: 1);
         _laserPointer = OpenVrLaserPointer.Create(_d3dDevice);
 
         float userOpacity = Math.Clamp(_options.Opacity, 0.25f, 1f);

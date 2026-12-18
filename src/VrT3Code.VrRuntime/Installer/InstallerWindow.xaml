@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="T3 Code VR Setup"
+        Title="VR Wrist Controller Setup"
         Width="472"
         SizeToContent="Height"
         ResizeMode="CanMinimize"
@@ -71,12 +71,12 @@
 
             <StackPanel Grid.Column="2" VerticalAlignment="Center">
                 <TextBlock x:Name="HeaderTitle"
-                           Text="T3 Code VR"
+                           Text="VR Wrist Controller"
                            FontSize="16"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource FgPrimary}" />
                 <TextBlock x:Name="HeaderSubtitle"
-                           Text="SteamVR wrist controller"
+                           Text="SteamVR overlay for T3 Code"
                            FontSize="12"
                            Foreground="{StaticResource FgSecondary}"
                            Margin="0,2,0,0" />
@@ -163,7 +163,7 @@
 
         <!-- Uninstall confirmation card (shown only in uninstall mode) -->
         <Border x:Name="UninstallCard" Style="{StaticResource CardBorder}" Visibility="Collapsed" Margin="0,0,0,14">
-            <TextBlock Text="This removes T3 Code VR Wrist Controller, its Start Menu and desktop shortcuts, and its Windows Apps entry. Your saved config file is kept."
+            <TextBlock Text="This removes VR Wrist Controller, its Start Menu and desktop shortcuts, and its Windows Apps entry. Your saved config file is kept."
                        FontSize="12.5"
                        Foreground="{StaticResource FgSecondary}"
                        TextWrapping="Wrap"

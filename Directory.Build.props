@@ -10,6 +10,6 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <VersionPrefix>0.1.0</VersionPrefix>
     <Authors>vr-t3code-controller contributors</Authors>
-    <Product>T3 Code VR Wrist Controller</Product>
+    <Product>VR Wrist Controller</Product>
   </PropertyGroup>
 </Project>

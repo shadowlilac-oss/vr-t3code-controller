@@ -13,7 +13,7 @@ namespace VrT3Code.VrRuntime.Installer;
 /// </summary>
 public static class InstallEngine
 {
-    public const string AppDisplayName = "T3 Code VR Wrist Controller";
+    public const string AppDisplayName = "VR Wrist Controller";
     private const string UninstallRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\VrT3CodeController";
 
     private const string DefaultVrManifestJson = """
@@ -28,7 +28,7 @@ public static class InstallEngine
               "is_dashboard_overlay": true,
               "strings": {
                 "en_us": {
-                  "name": "T3 Code Wrist Controller",
+                  "name": "VR Wrist Controller",
                   "description": "SteamVR wrist overlay for monitoring and controlling T3 Code threads."
                 }
               }
@@ -48,12 +48,12 @@ public static class InstallEngine
     public static string StartMenuShortcutPath =>
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.Programs),
-            "T3 Code VR Wrist Controller.lnk");
+            "VR Wrist Controller.lnk");
 
     public static string DesktopShortcutPath =>
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
-            "T3 Code VR Wrist Controller.lnk");
+            "VR Wrist Controller.lnk");
 
     public static string AppVersion
     {
@@ -130,7 +130,7 @@ public static class InstallEngine
 
     public static async Task UninstallAsync(IProgress<(int Percent, string Status)> progress)
     {
-        progress.Report((20, "Stopping T3 Code VR Wrist Controller..."));
+        progress.Report((20, "Stopping VR Wrist Controller..."));
         await Task.Run(StopOtherRunningInstances);
 
         progress.Report((55, "Removing shortcuts..."));

@@ -100,7 +100,7 @@ public sealed record CliOptions(
 
     public static string UsageText =>
         """
-        T3 Code VR Wrist Controller
+        VR Wrist Controller (SteamVR overlay for T3 Code)
 
         Normal launch opens the dark Settings window and system tray icon.
 

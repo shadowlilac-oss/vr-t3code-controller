@@ -93,8 +93,8 @@ public static class ServiceComposition
         if (preference == OverlayHostPreference.DesktopPreview)
         {
             string title = config.DemoMode
-                ? "T3 Code VR Wrist Controller, Desktop Demo"
-                : "T3 Code VR Wrist Controller, Desktop Preview";
+                ? "VR Wrist Controller, Desktop Demo"
+                : "VR Wrist Controller, Desktop Preview";
             return new DesktopPreviewHost(title);
         }
 
@@ -116,8 +116,8 @@ public static class ServiceComposition
         }
 
         string fallbackTitle = config.DemoMode
-            ? "T3 Code VR Wrist Controller, Desktop Demo"
-            : "T3 Code VR Wrist Controller, Desktop Preview";
+            ? "VR Wrist Controller, Desktop Demo"
+            : "VR Wrist Controller, Desktop Preview";
         return new DesktopPreviewHost(fallbackTitle);
     }
 }

@@ -121,7 +121,7 @@ public sealed class TrayApplicationHost : IDisposable
         _trayIcon = new WinForms.NotifyIcon
         {
             Icon = DarkThemeHelper.LoadTrayIcon(),
-            Text = "T3 Code VR Wrist Controller",
+            Text = "VR Wrist Controller",
             ContextMenuStrip = menu,
             Visible = true,
         };

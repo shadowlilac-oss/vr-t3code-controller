@@ -140,7 +140,7 @@ public sealed class T3AuthClient : IDisposable
             ["subject_token"] = pairingToken,
             ["subject_token_type"] = BootstrapTokenType,
             ["requested_token_type"] = AccessTokenType,
-            ["client_label"] = "T3 Code VR Wrist Controller",
+            ["client_label"] = "VR Wrist Controller",
             ["client_device_type"] = "desktop",
         });
 

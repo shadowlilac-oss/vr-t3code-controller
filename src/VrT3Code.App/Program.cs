@@ -13,7 +13,7 @@ public static class Program
         CliOptions cli = CliOptions.Parse(args);
         if (cli.ShowHelp)
         {
-            DarkThemeHelper.ShowHelpDialog("T3 Code VR Wrist Controller", CliOptions.UsageText);
+            DarkThemeHelper.ShowHelpDialog("VR Wrist Controller", CliOptions.UsageText);
             return 0;
         }
 

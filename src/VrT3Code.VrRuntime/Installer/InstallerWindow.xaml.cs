@@ -20,8 +20,8 @@ public partial class InstallerWindow : Window
         VersionBadge.Text = $"v{InstallEngine.AppVersion}";
         if (_uninstallMode)
         {
-            Title = "Uninstall T3 Code VR";
-            HeaderTitle.Text = "Uninstall T3 Code VR";
+            Title = "Uninstall VR Wrist Controller";
+            HeaderTitle.Text = "Uninstall VR Wrist Controller";
             HeaderSubtitle.Text = "Remove application and shortcuts";
             OptionsCard.Visibility = Visibility.Collapsed;
             UninstallCard.Visibility = Visibility.Visible;
