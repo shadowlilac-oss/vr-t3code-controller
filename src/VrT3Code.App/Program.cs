@@ -1,5 +1,6 @@
 using VrT3Code.App.Configuration;
 using VrT3Code.App.Controller;
+using VrT3Code.VrRuntime.Installer;
 using VrT3Code.VrRuntime.OpenVr;
 using VrT3Code.VrRuntime.Settings;
 
@@ -13,6 +14,18 @@ public static class Program
         if (cli.ShowHelp)
         {
             DarkThemeHelper.ShowHelpDialog("T3 Code VR Wrist Controller", CliOptions.UsageText);
+            return 0;
+        }
+
+        if (cli.RunUninstaller)
+        {
+            InstallerWindow.ShowModal(uninstallMode: true);
+            return 0;
+        }
+
+        if (cli.RunInstaller || InstallEngine.IsSetupExecutableName())
+        {
+            InstallerWindow.ShowModal(uninstallMode: false);
             return 0;
         }
 

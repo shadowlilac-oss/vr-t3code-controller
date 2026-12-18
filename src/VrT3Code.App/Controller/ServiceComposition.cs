@@ -1,3 +1,4 @@
+using System.IO;
 using VrT3Code.App.Configuration;
 using VrT3Code.Audio.Capture;
 using VrT3Code.Audio.Osc;
@@ -51,8 +52,8 @@ public static class ServiceComposition
         }
 
         voiceClient.ConfigureProvider(
-            config.Voice.ResolveVoiceProvider(),
-            config.Voice.OpenRouterSpeechModel);
+            Domain.Models.T3VoiceProviderKind.Environment,
+            null);
 
         var mic = new WasapiMicCapture();
         if (!string.IsNullOrWhiteSpace(config.Voice.MicrophoneDeviceId))

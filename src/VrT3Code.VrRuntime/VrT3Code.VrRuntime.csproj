@@ -4,6 +4,7 @@
     <RootNamespace>VrT3Code.VrRuntime</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\VrT3Code.Domain\VrT3Code.Domain.csproj" />

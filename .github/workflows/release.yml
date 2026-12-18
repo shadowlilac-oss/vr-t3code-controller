@@ -65,7 +65,7 @@ jobs:
       - name: Run unit, rendering, and architecture tests
         run: dotnet test VrT3CodeController.sln -c Release --no-build
 
-      - name: Publish self-contained win-x64 bundle and installer
+      - name: Publish self-contained win-x64 setup installer and portable bundle
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -75,41 +75,23 @@ jobs:
           $outDir = "artifacts/release/win-x64"
           $zipPath = "artifacts/release/vr-t3code-controller-$tag-win-x64.zip"
           $exeCopy = "artifacts/release/VrT3CodeController-$tag-win-x64.exe"
-          $setupBase = "VrT3CodeController-Setup-$tag-win-x64"
-          $setupPath = "artifacts/release/$setupBase.exe"
+          $setupPath = "artifacts/release/VrT3CodeController-Setup-$tag-win-x64.exe"
 
           dotnet publish src/VrT3Code.App/VrT3Code.App.csproj `
             -c Release `
             -r win-x64 `
             --self-contained true `
             -p:PublishSingleFile=true `
+            -p:EnableCompressionInSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:IncludeAllContentForSelfExtract=true `
             -p:DebugType=none `
             -p:Version=$ver `
             -o $outDir
 
+          Copy-Item "$outDir/VrT3CodeController.exe" $setupPath
           Copy-Item "$outDir/VrT3CodeController.exe" $exeCopy
           Compress-Archive -Path "$outDir/*" -DestinationPath $zipPath -Force
-
-          $cmd = Get-Command iscc -ErrorAction SilentlyContinue
-          $iscc = if ($cmd) { $cmd.Source } else { $null }
-          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
-            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          }
-          if (-not $iscc) {
-            choco install innosetup -y --no-progress
-            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          }
-
-          $publishAbs = (Resolve-Path $outDir).Path
-          $releaseAbs = (Resolve-Path "artifacts/release").Path
-          & $iscc `
-            "/DAppVersion=$ver" `
-            "/DPublishDir=$publishAbs" `
-            "/DOutputDir=$releaseAbs" `
-            "/DOutputBaseName=$setupBase" `
-            "installer/VrT3CodeController.iss"
 
           $hashes = @($setupPath, $zipPath, $exeCopy) | ForEach-Object {
             $h = (Get-FileHash -Path $_ -Algorithm SHA256).Hash.ToLowerInvariant()

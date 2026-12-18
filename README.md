@@ -27,7 +27,6 @@ The app opens a desktop settings window and stays in the Windows system tray. Pi
 
 - Set your T3 Code server address and optional access or pairing token.
 - Pick your microphone device.
-- Choose which T3 Code speech provider transcribes your voice.
 - Choose how VRChat microphone muting behaves over OSC.
 - Pick your left or right wrist, set overlay opacity, enable SteamVR auto-launch, or open a desktop preview window.
 
@@ -48,12 +47,12 @@ dotnet test VrT3CodeController.sln -c Release
 
 dotnet publish src/VrT3Code.App/VrT3Code.App.csproj `
   -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:IncludeAllContentForSelfExtract=true `
+  -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true `
+  -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true `
   -o publish/win-x64
 ```
 
-Install [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile `installer/VrT3CodeController.iss` into a Windows setup executable.
+Copy `publish/win-x64/VrT3CodeController.exe` to `VrT3CodeController-Setup.exe` or run it with `--install` to launch the Windows setup window.
 
 ## License
 

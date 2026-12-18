@@ -1,0 +1,319 @@
+<Window x:Class="VrT3Code.VrRuntime.Settings.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="T3 Code VR Wrist Controller"
+        Width="552"
+        SizeToContent="Height"
+        ResizeMode="CanMinimize"
+        WindowStyle="SingleBorderWindow"
+        WindowStartupLocation="CenterScreen"
+        Background="#0B0B10"
+        Foreground="#ECEEF4"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType">
+
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="54"
+                            CornerRadius="0"
+                            GlassFrameThickness="1"
+                            NonClientFrameEdges="None"
+                            ResizeBorderThickness="0"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/VrT3Code.VrRuntime;component/Settings/ModernDarkTheme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <StackPanel Margin="20,14,20,20">
+
+        <!-- Custom obsidian title bar + live status pill -->
+        <Grid Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Original VR wrist overlay emblem -->
+            <Border Grid.Column="0"
+                    Width="36"
+                    Height="36"
+                    CornerRadius="9"
+                    Background="#151521"
+                    BorderBrush="#27273A"
+                    BorderThickness="1"
+                    VerticalAlignment="Center">
+                <Canvas Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Rectangle Canvas.Left="3" Canvas.Top="5" Width="18" Height="10.5" RadiusX="2.8" RadiusY="2.8"
+                               Stroke="#ECEEF4" StrokeThickness="1.7" />
+                    <Rectangle Canvas.Left="6.2" Canvas.Top="8.4" Width="6.2" Height="1.8" RadiusX="0.9" RadiusY="0.9"
+                               Fill="#C5C9DC" />
+                    <Rectangle Canvas.Left="6.2" Canvas.Top="11.4" Width="4.0" Height="1.6" RadiusX="0.8" RadiusY="0.8"
+                               Fill="#7A7F99" />
+                    <Ellipse Canvas.Left="15.2" Canvas.Top="8.4" Width="3" Height="3" Fill="#34D399" />
+                    <Rectangle Canvas.Left="8.5" Canvas.Top="18.2" Width="7" Height="1.8" RadiusX="0.9" RadiusY="0.9"
+                               Fill="#7A7F99" />
+                </Canvas>
+            </Border>
+
+            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                <TextBlock Text="T3 Code VR"
+                           FontSize="15.5"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource FgPrimary}" />
+                <TextBlock Text="Wrist overlay settings"
+                           FontSize="11.5"
+                           Foreground="{StaticResource FgMuted}"
+                           Margin="0,1,0,0" />
+            </StackPanel>
+
+            <Border Grid.Column="3"
+                    Background="#14141F"
+                    BorderBrush="{StaticResource BorderCard}"
+                    BorderThickness="1"
+                    CornerRadius="13"
+                    Padding="10,4.5"
+                    VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="StatusDot"
+                             Width="7"
+                             Height="7"
+                             Fill="{StaticResource AccentAmber}"
+                             Margin="0,0,7,0"
+                             VerticalAlignment="Center" />
+                    <TextBlock x:Name="StatusText"
+                               Text="Connecting..."
+                               FontSize="11.5"
+                               Foreground="{StaticResource FgSecondary}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <!-- Window controls -->
+            <StackPanel Grid.Column="5"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button Style="{StaticResource ChromeIconButton}"
+                        ToolTip="Minimize"
+                        Click="OnMinimizeClick"
+                        Margin="0,0,2,0">
+                    <Path Data="M 0 0 L 10 0"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.4"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" />
+                </Button>
+                <Button Style="{StaticResource ChromeCloseButton}"
+                        ToolTip="Hide to tray"
+                        Click="OnHideToTrayClick">
+                    <Path Data="M 0 0 L 9 9 M 9 0 L 0 9"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.4"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Card 1: Connection -->
+        <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+                <TextBlock Text="T3 Code server" Style="{StaticResource SectionTitle}" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Server URL" Style="{StaticResource FieldLabel}" />
+                        <TextBox x:Name="ServerUrlBox" Style="{StaticResource ModernTextBox}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Pairing or access token" Style="{StaticResource FieldLabel}" />
+                        <Grid>
+                            <PasswordBox x:Name="TokenBox"
+                                         Style="{StaticResource ModernPasswordBox}"
+                                         PasswordChanged="OnTokenPasswordChanged" />
+                            <TextBlock x:Name="TokenPlaceholder"
+                                       Text="Optional for local T3 Code"
+                                       Foreground="{StaticResource FgMuted}"
+                                       FontSize="12"
+                                       Margin="11,0"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False" />
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Card 2: Microphone and VRChat OSC -->
+        <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+                <TextBlock Text="Audio and VRChat" Style="{StaticResource SectionTitle}" />
+
+                <TextBlock Text="Microphone" Style="{StaticResource FieldLabel}" />
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="MicCombo" Grid.Column="0" Style="{StaticResource ModernComboBox}" />
+                    <Button Grid.Column="2"
+                            Content="Refresh"
+                            Style="{StaticResource SecondaryButton}"
+                            Click="OnRefreshMicsClick" />
+                </Grid>
+
+                <TextBlock Text="VRChat microphone mute" Style="{StaticResource FieldLabel}" />
+                <ComboBox x:Name="VrcMuteCombo"
+                          Style="{StaticResource ModernComboBox}"
+                          Margin="0,0,0,12">
+                    <ComboBoxItem Content="Auto-mute while recording" />
+                    <ComboBoxItem Content="Require VRChat already muted" />
+                    <ComboBoxItem Content="Off" />
+                </ComboBox>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="OSC host" Style="{StaticResource FieldLabel}" />
+                        <TextBox x:Name="OscHostBox" Style="{StaticResource ModernTextBox}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Send port" Style="{StaticResource FieldLabel}" />
+                        <TextBox x:Name="OscSendPortBox" Style="{StaticResource ModernTextBox}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="4">
+                        <TextBlock Text="Listen port" Style="{StaticResource FieldLabel}" />
+                        <TextBox x:Name="OscListenPortBox" Style="{StaticResource ModernTextBox}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Card 3: Wrist Overlay -->
+        <Border Style="{StaticResource CardBorder}">
+            <StackPanel>
+                <TextBlock Text="Wrist overlay" Style="{StaticResource SectionTitle}" />
+
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Anchor hand" Style="{StaticResource FieldLabel}" />
+                        <Border Background="{StaticResource BgInput}"
+                                BorderBrush="{StaticResource BorderInput}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="2"
+                                Height="34">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <RadioButton x:Name="LeftHandRadio"
+                                             Grid.Column="0"
+                                             GroupName="WristHand"
+                                             Content="Left wrist"
+                                             Style="{StaticResource SegmentedOption}" />
+                                <RadioButton x:Name="RightHandRadio"
+                                             Grid.Column="1"
+                                             GroupName="WristHand"
+                                             Content="Right wrist"
+                                             Style="{StaticResource SegmentedOption}" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
+                        <Button Content="SteamVR auto-launch"
+                                Style="{StaticResource SecondaryButton}"
+                                Click="OnRegisterSteamVrClick" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,0,0,6">
+                    <TextBlock Text="Overlay opacity" Style="{StaticResource FieldLabel}" Margin="0" />
+                    <TextBlock x:Name="OpacityValueText"
+                               Text="95%"
+                               FontSize="12.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource FgPrimary}"
+                               HorizontalAlignment="Right" />
+                </Grid>
+                <Slider x:Name="OpacitySlider"
+                        Minimum="25"
+                        Maximum="100"
+                        Value="95"
+                        Style="{StaticResource ModernSlider}"
+                        ValueChanged="OnOpacityChanged" />
+            </StackPanel>
+        </Border>
+
+        <!-- Feedback strip -->
+        <TextBlock x:Name="FeedbackText"
+                   Visibility="Collapsed"
+                   FontSize="12"
+                   Foreground="{StaticResource AccentGreen}"
+                   Margin="2,0,2,10"
+                   TextWrapping="Wrap" />
+
+        <!-- Footer actions -->
+        <Grid Margin="0,2,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button Grid.Column="0"
+                    Content="Desktop preview"
+                    Style="{StaticResource SecondaryButton}"
+                    Click="OnOpenPreviewClick" />
+
+            <Button Grid.Column="2"
+                    Content="Hide to tray"
+                    Style="{StaticResource SecondaryButton}"
+                    Click="OnHideToTrayClick" />
+
+            <Button Grid.Column="4"
+                    Content="Save and apply"
+                    Style="{StaticResource PrimaryButton}"
+                    Click="OnSaveClick" />
+        </Grid>
+    </StackPanel>
+</Window>

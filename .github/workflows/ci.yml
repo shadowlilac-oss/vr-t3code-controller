@@ -34,7 +34,7 @@ jobs:
       - name: Run unit, rendering, and architecture tests
         run: dotnet test VrT3CodeController.sln -c Release --no-build --logger trx --results-directory TestResults
 
-      - name: Publish self-contained win-x64 application
+      - name: Publish self-contained win-x64 installer and portable bundle
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -44,36 +44,14 @@ jobs:
             -r win-x64 `
             --self-contained true `
             -p:PublishSingleFile=true `
+            -p:EnableCompressionInSingleFile=true `
             -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:IncludeAllContentForSelfExtract=true `
             -p:DebugType=none `
             -o artifacts/win-x64
 
+          Copy-Item "artifacts/win-x64/VrT3CodeController.exe" "artifacts/VrT3CodeController-Setup-win-x64.exe"
           Compress-Archive -Path artifacts/win-x64/* -DestinationPath artifacts/vr-t3code-controller-win-x64.zip -Force
-
-      - name: Build Windows Setup installer
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $PSNativeCommandUseErrorActionPreference = $true
-          $cmd = Get-Command iscc -ErrorAction SilentlyContinue
-          $iscc = if ($cmd) { $cmd.Source } else { $null }
-          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
-            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          }
-          if (-not $iscc) {
-            choco install innosetup -y --no-progress
-            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          }
-
-          $publishDir = (Resolve-Path "artifacts/win-x64").Path
-          $outputDir = (Resolve-Path "artifacts").Path
-          & $iscc `
-            "/DAppVersion=0.1.0" `
-            "/DPublishDir=$publishDir" `
-            "/DOutputDir=$outputDir" `
-            "/DOutputBaseName=VrT3CodeController-Setup-win-x64" `
-            "installer/VrT3CodeController.iss"
 
       - name: Upload win-x64 installer and portable artifacts
         uses: actions/upload-artifact@v4

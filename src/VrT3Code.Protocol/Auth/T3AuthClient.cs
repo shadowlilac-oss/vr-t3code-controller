@@ -58,31 +58,34 @@ public sealed class T3AuthClient : IDisposable
 
     public async Task<string?> RequestWebSocketTicketAsync(bool mediaScope, CancellationToken cancellationToken)
     {
-        string path = mediaScope
-            ? "/api/auth/websocket-ticket/media"
-            : "/api/auth/websocket-ticket";
+        string[] paths = mediaScope
+            ? new[] { "/api/auth/websocket-ticket/media" }
+            : new[] { "/api/auth/websocket-ticket/rpc", "/api/auth/websocket-ticket" };
 
-        using var request = CreateRequest(HttpMethod.Post, path, _session?.AccessToken ?? _config.AccessToken);
-        request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-
-        using HttpResponseMessage response = await _http.SendAsync(request, cancellationToken);
-        if (!response.IsSuccessStatusCode)
+        foreach (string path in paths)
         {
-            return null;
-        }
+            using var request = CreateRequest(HttpMethod.Post, path, _session?.AccessToken ?? _config.AccessToken);
+            request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
 
-        string body = await response.Content.ReadAsStringAsync(cancellationToken);
-        using JsonDocument doc = JsonDocument.Parse(body);
-        JsonElement root = doc.RootElement;
+            using HttpResponseMessage response = await _http.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                continue;
+            }
 
-        if (root.TryGetProperty("ticket", out JsonElement ticketEl) && ticketEl.ValueKind == JsonValueKind.String)
-        {
-            return ticketEl.GetString();
-        }
+            string body = await response.Content.ReadAsStringAsync(cancellationToken);
+            using JsonDocument doc = JsonDocument.Parse(body);
+            JsonElement root = doc.RootElement;
 
-        if (root.TryGetProperty("wsTicket", out JsonElement wsTicketEl) && wsTicketEl.ValueKind == JsonValueKind.String)
-        {
-            return wsTicketEl.GetString();
+            if (root.TryGetProperty("ticket", out JsonElement ticketEl) && ticketEl.ValueKind == JsonValueKind.String)
+            {
+                return ticketEl.GetString();
+            }
+
+            if (root.TryGetProperty("wsTicket", out JsonElement wsTicketEl) && wsTicketEl.ValueKind == JsonValueKind.String)
+            {
+                return wsTicketEl.GetString();
+            }
         }
 
         return null;
@@ -137,6 +140,8 @@ public sealed class T3AuthClient : IDisposable
             ["subject_token"] = pairingToken,
             ["subject_token_type"] = BootstrapTokenType,
             ["requested_token_type"] = AccessTokenType,
+            ["client_label"] = "T3 Code VR Wrist Controller",
+            ["client_device_type"] = "desktop",
         });
 
         using HttpResponseMessage response = await _http.SendAsync(request, cancellationToken);

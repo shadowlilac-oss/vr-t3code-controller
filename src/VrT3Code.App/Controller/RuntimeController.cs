@@ -132,7 +132,7 @@ public sealed class RuntimeController : IDisposable
             }
             catch (Exception ex) when (!rootToken.IsCancellationRequested)
             {
-                _trayHost?.NotifyStatus(false, $"Runtime error: {ex.Message}", null);
+                _trayHost?.NotifyStatus(false, $"Runtime error: {ex.Message}");
                 try
                 {
                     await Task.Delay(TimeSpan.FromSeconds(2), rootToken);
@@ -158,14 +158,8 @@ public sealed class RuntimeController : IDisposable
 
     private void OnSnapshotObserved(BackendSnapshot snapshot)
     {
-        string modeSuffix;
-        lock (_sync)
-        {
-            modeSuffix = _activeLoop?.HostModeName ?? "Standby";
-        }
-
-        string statusText = $"{snapshot.ConnectionLabel} ({modeSuffix})";
-        _trayHost?.NotifyStatus(snapshot.IsConnected, statusText, snapshot.VoiceStatus.AvailableProviders);
+        string statusText = snapshot.IsConnected ? $"Connected · {snapshot.ConnectionLabel}" : snapshot.ConnectionLabel;
+        _trayHost?.NotifyStatus(snapshot.IsConnected, statusText);
     }
 
     private SettingsSnapshot BuildSettingsSnapshot()
@@ -182,31 +176,22 @@ public sealed class RuntimeController : IDisposable
 
         bool isConnected = snap?.IsConnected ?? false;
         string statusText = snap is not null
-            ? $"{snap.ConnectionLabel} ({hostMode})"
-            : "Connecting to T3 Code...";
-
-        IReadOnlyList<T3VoiceProviderOption> sttProviders = snap?.VoiceStatus.AvailableProviders
-            ?? Array.Empty<T3VoiceProviderOption>();
+            ? (isConnected ? $"Connected · {snap.ConnectionLabel}" : snap.ConnectionLabel)
+            : "Connecting...";
 
         return new SettingsSnapshot(
             ServerUrl: cfg.ServerUrl,
             AccessToken: cfg.AccessToken,
             PairingToken: cfg.PairingToken,
-            DemoMode: cfg.DemoMode,
             IsConnected: isConnected,
             ConnectionStatusText: statusText,
             SelectedMicDeviceId: string.IsNullOrWhiteSpace(cfg.Voice.MicrophoneDeviceId) ? null : cfg.Voice.MicrophoneDeviceId,
             AvailableMicrophones: ListMicrophonesSafe(),
-            SelectedVoiceProvider: cfg.Voice.ResolveVoiceProvider(),
-            OpenRouterModel: cfg.Voice.OpenRouterSpeechModel,
-            AvailableVoiceProviders: sttProviders,
             VrcOscMuteMode: cfg.Voice.VrcOscMuteMode,
             VrcOscHost: cfg.Voice.VrcOscHost,
             VrcOscSendPort: cfg.Voice.VrcOscSendPort,
             VrcOscListenPort: cfg.Voice.VrcOscListenPort,
             WristHand: cfg.Wrist.ResolveHand(),
-            WidthMeters: cfg.Wrist.WidthMeters,
-            Curvature: cfg.Wrist.Curvature,
             Opacity: cfg.Wrist.ResolveOpacity(),
             IsSteamVrActive: string.Equals(hostMode, "SteamVR OpenVR Overlay", StringComparison.Ordinal));
     }
@@ -218,12 +203,8 @@ public sealed class RuntimeController : IDisposable
             _config.ServerUrl = ServiceComposition.ParseServerUri(update.ServerUrl).ToString().TrimEnd('/');
             _config.AccessToken = update.AccessToken;
             _config.PairingToken = update.PairingToken;
-            _config.DemoMode = update.DemoMode;
             _config.Voice.MicrophoneDeviceId = update.SelectedMicDeviceId ?? string.Empty;
-            _config.Voice.VoiceProvider = T3VoiceProviderParser.ToId(update.SelectedVoiceProvider);
-            _config.Voice.OpenRouterSpeechModel = string.IsNullOrWhiteSpace(update.OpenRouterModel)
-                ? "openai/whisper-large-v3-turbo"
-                : update.OpenRouterModel.Trim();
+            _config.Voice.VoiceProvider = "environment";
             _config.Voice.VrcOscMuteMode = update.VrcOscMuteMode;
             _config.Voice.VrcOscHost = update.VrcOscHost;
             _config.Voice.VrcOscSendPort = update.VrcOscSendPort;

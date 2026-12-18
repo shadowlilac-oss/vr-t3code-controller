@@ -205,6 +205,13 @@ public sealed class T3LiveBackend : IT3Backend
             {
                 UpdateConnectionStatus(false, $"Connecting to {_authClient.Config.ServerUrl.Authority}...");
                 T3AuthSession session = await _authClient.EnsureAuthenticatedAsync(cancellationToken);
+                if (!session.IsAuthenticated && string.IsNullOrWhiteSpace(session.AccessToken))
+                {
+                    UpdateConnectionStatus(false, "Token required");
+                    await Task.Delay(5000, cancellationToken);
+                    continue;
+                }
+
                 string? wsTicket = await _authClient.RequestWebSocketTicketAsync(mediaScope: false, cancellationToken);
                 Uri wsUri = EffectRpcFrameCodec.BuildRpcWebSocketUri(_authClient.Config, wsTicket);
 
@@ -248,9 +255,26 @@ public sealed class T3LiveBackend : IT3Backend
             {
                 break;
             }
+            catch (HttpRequestException)
+            {
+                UpdateConnectionStatus(false, "Waiting for T3 Code");
+                try
+                {
+                    await Task.Delay(backoffMs, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+
+                backoffMs = Math.Min(backoffMs * 2, 10000);
+            }
             catch (Exception ex)
             {
-                UpdateConnectionStatus(false, $"Reconnecting ({ex.GetType().Name})");
+                string label = ex.Message.Contains("401", StringComparison.Ordinal)
+                    ? "Token required"
+                    : "Reconnecting to T3 Code";
+                UpdateConnectionStatus(false, label);
                 try
                 {
                     await Task.Delay(backoffMs, cancellationToken);

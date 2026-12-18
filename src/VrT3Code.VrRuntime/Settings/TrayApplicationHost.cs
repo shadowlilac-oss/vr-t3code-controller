@@ -1,12 +1,14 @@
 using System.Drawing;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Threading;
 using VrT3Code.Domain.Models;
+using WinForms = System.Windows.Forms;
 
 namespace VrT3Code.VrRuntime.Settings;
 
 /// <summary>
-/// Runs the desktop companion UI on a dedicated WinForms STA thread:
-/// system tray icon, dark SettingsForm, and clean application exit coordination.
+/// Runs the modern dark WPF SettingsWindow and Windows system tray NotifyIcon
+/// on a dedicated STA thread with a WPF Dispatcher message loop.
 /// </summary>
 public sealed class TrayApplicationHost : IDisposable
 {
@@ -18,8 +20,9 @@ public sealed class TrayApplicationHost : IDisposable
     private readonly Action _onExitRequested;
     private readonly bool _startMinimized;
 
-    private SettingsForm? _settingsForm;
-    private NotifyIcon? _trayIcon;
+    private SettingsWindow? _settingsWindow;
+    private WinForms.NotifyIcon? _trayIcon;
+    private Dispatcher? _dispatcher;
     private Thread? _uiThread;
 
     public TrayApplicationHost(
@@ -49,34 +52,39 @@ public sealed class TrayApplicationHost : IDisposable
         _uiThread.Start();
     }
 
-    public void NotifyStatus(bool connected, string statusText, IReadOnlyList<T3VoiceProviderOption>? sttProviders)
+    public void NotifyStatus(bool connected, string statusText)
     {
-        _settingsForm?.UpdateLiveStatus(connected, statusText, sttProviders);
+        _settingsWindow?.UpdateLiveStatus(connected, statusText);
     }
 
     public void Dispose()
     {
-        SettingsForm? form = _settingsForm;
-        if (form is not null && !form.IsDisposed && form.IsHandleCreated)
+        Dispatcher? dispatcher = _dispatcher;
+        if (dispatcher is not null && !dispatcher.HasShutdownStarted)
         {
             try
             {
-                form.BeginInvoke(() =>
+                _ = dispatcher.BeginInvoke(() =>
                 {
-                    form.AllowExit();
                     if (_trayIcon is not null)
                     {
                         _trayIcon.Visible = false;
                         _trayIcon.Dispose();
+                        _trayIcon = null;
                     }
 
-                    form.Close();
-                    Application.ExitThread();
+                    if (_settingsWindow is not null)
+                    {
+                        _settingsWindow.AllowExit();
+                        _settingsWindow.Close();
+                    }
+
+                    Dispatcher.ExitAllFrames();
                 });
             }
             catch
             {
-                // UI thread already shutting down.
+                // Dispatcher already shutting down.
             }
         }
     }
@@ -84,28 +92,35 @@ public sealed class TrayApplicationHost : IDisposable
     private void RunMessageLoop()
     {
         DarkThemeHelper.EnsureWinFormsInitialized();
+        _dispatcher = Dispatcher.CurrentDispatcher;
 
-        _settingsForm = new SettingsForm(
+        // Ensure pack://application:,,, URI scheme is initialized for ResourceDictionary loading
+        if (System.Windows.Application.Current is null)
+        {
+            _ = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        }
+
+        _settingsWindow = new SettingsWindow(
             _getSnapshot,
             _onSaveAndApply,
             _onToggleDesktopPreview,
             _onRegisterSteamVr,
             _onRefreshMics);
 
-        var menu = new ContextMenuStrip();
+        var menu = new WinForms.ContextMenuStrip();
         menu.Items.Add("Open Settings", null, (_, _) => ShowSettings());
-        menu.Items.Add("Open Desktop Preview", null, (_, _) => _onToggleDesktopPreview());
-        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Desktop Preview", null, (_, _) => _onToggleDesktopPreview());
+        menu.Items.Add(new WinForms.ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) =>
         {
-            _settingsForm.AllowExit();
+            _settingsWindow.AllowExit();
             _onExitRequested();
-            Application.ExitThread();
+            Dispatcher.ExitAllFrames();
         });
 
-        _trayIcon = new NotifyIcon
+        _trayIcon = new WinForms.NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = DarkThemeHelper.LoadTrayIcon(),
             Text = "T3 Code VR Wrist Controller",
             ContextMenuStrip = menu,
             Visible = true,
@@ -114,25 +129,31 @@ public sealed class TrayApplicationHost : IDisposable
 
         if (!_startMinimized)
         {
-            _settingsForm.Show();
+            _settingsWindow.Show();
         }
 
-        Application.Run();
-        _trayIcon.Visible = false;
-        _trayIcon.Dispose();
-        _settingsForm.Dispose();
+        Dispatcher.Run();
+
+        if (_trayIcon is not null)
+        {
+            _trayIcon.Visible = false;
+            _trayIcon.Dispose();
+        }
+
+        _settingsWindow.AllowExit();
+        _settingsWindow.Close();
     }
 
     private void ShowSettings()
     {
-        if (_settingsForm is null || _settingsForm.IsDisposed)
+        if (_settingsWindow is null)
         {
             return;
         }
 
-        _settingsForm.RefreshLiveSnapshot();
-        _settingsForm.Show();
-        _settingsForm.WindowState = FormWindowState.Normal;
-        _settingsForm.Activate();
+        _settingsWindow.RefreshLiveSnapshot();
+        _settingsWindow.Show();
+        _settingsWindow.WindowState = WindowState.Normal;
+        _settingsWindow.Activate();
     }
 }

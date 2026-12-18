@@ -11,6 +11,8 @@ public sealed record CliOptions(
     bool? StartMinimized,
     bool NoTray,
     bool RegisterManifest,
+    bool RunInstaller,
+    bool RunUninstaller,
     bool ShowHelp)
 {
     public static CliOptions Parse(string[] args)
@@ -25,6 +27,8 @@ public sealed record CliOptions(
         bool? startMinimized = null;
         bool noTray = false;
         bool registerManifest = false;
+        bool runInstaller = false;
+        bool runUninstaller = false;
         bool showHelp = false;
 
         for (int i = 0; i < args.Length; i++)
@@ -53,6 +57,12 @@ public sealed record CliOptions(
                     break;
                 case "--register-manifest":
                     registerManifest = true;
+                    break;
+                case "--install":
+                    runInstaller = true;
+                    break;
+                case "--uninstall":
+                    runUninstaller = true;
                     break;
                 case "--config" when i + 1 < args.Length:
                     configPath = args[++i];
@@ -83,6 +93,8 @@ public sealed record CliOptions(
             startMinimized,
             noTray,
             registerManifest,
+            runInstaller,
+            runUninstaller,
             showHelp);
     }
 
