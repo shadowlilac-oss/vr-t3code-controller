@@ -105,29 +105,49 @@ public sealed class OverlayStateReducerTests
     }
 
     [Fact]
-    public void DoneNotificationFiresOnTransitionAndDismissHidesWithoutSettling()
+    public void StackedNotificationsTrackApprovalsQuestionsAndDoneAndDismissHidesWithoutSettling()
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
         var working = new ThreadSummary(
             "thr-1", "e1", "dev-box", "p1", "api-server", "AS", "#8b5cf6", "Cache cleanup",
             ProviderKind.Antigravity, "gemini-2.5-pro", ThreadActivityStatus.Working, now, now, 0, false);
 
-        BackendSnapshot snap1 = BackendSnapshot.Empty with { IsConnected = true, Threads = new[] { working } };
-        OverlayUiState ui = OverlayStateReducer.ReconcileWithSnapshot(OverlayUiState.Initial, snap1);
-        Assert.Empty(ui.DoneNotifications);
+        var approval = new PendingInputItem(
+            "req-a1", 1, PendingRequestKind.Approval, "thr-2", "Deploy worker",
+            "api-server", "AS", "#8b5cf6", "build-linux", ProviderKind.Codex, now,
+            ApprovalTitle: "Run shell command");
 
-        // Transition Working -> Done emits a top notification
+        var question = new PendingInputItem(
+            "req-q1", 2, PendingRequestKind.UserInput, "thr-3", "Calibrate anchor",
+            "vr-overlay", "VR", "#38bdf8", "dev-box", ProviderKind.ClaudeAgent, now,
+            Questions: new[]
+            {
+                new PendingQuestion("q1", "Glance visibility", "Pick one", new[] { new QuestionOption("o1", "Auto") }, false, false),
+            });
+
+        BackendSnapshot snap1 = BackendSnapshot.Empty with
+        {
+            IsConnected = true,
+            Threads = new[] { working },
+            PendingInputs = new[] { approval, question },
+        };
+        OverlayUiState ui = OverlayStateReducer.ReconcileWithSnapshot(OverlayUiState.Initial, snap1);
+        Assert.Equal(2, ui.Notifications.Count);
+        Assert.Equal(WristNotificationKind.ApprovalNeeded, ui.Notifications[0].Kind);
+        Assert.Equal(WristNotificationKind.QuestionNeeded, ui.Notifications[1].Kind);
+
+        // Transition Working -> Done adds a 3rd notification at the bottom of the priority stack
         ThreadSummary done = working with { Status = ThreadActivityStatus.Done, LastUpdatedAt = now.AddSeconds(10) };
         BackendSnapshot snap2 = snap1 with { Threads = new[] { done } };
         ui = OverlayStateReducer.ReconcileWithSnapshot(ui, snap2);
-        DoneThreadNotification notice = Assert.Single(ui.DoneNotifications);
-        Assert.Equal("thr-1", notice.ThreadId);
+        Assert.Equal(3, ui.Notifications.Count);
+        Assert.Equal(WristNotificationKind.ThreadDone, ui.Notifications[2].Kind);
 
-        // Clicking X dismisses ONLY the notification; thread stays unsettled on subsequent snapshots
-        ui = OverlayStateReducer.DismissDoneNotification(ui, "thr-1");
-        Assert.Empty(ui.DoneNotifications);
+        // Clicking X on Done dismisses ONLY that notification; thread stays unsettled
+        ui = OverlayStateReducer.DismissNotification(ui, ui.Notifications[2].NotificationId);
+        Assert.Equal(2, ui.Notifications.Count);
         ui = OverlayStateReducer.ReconcileWithSnapshot(ui, snap2);
-        Assert.Empty(ui.DoneNotifications);
+        Assert.Equal(2, ui.Notifications.Count);
         Assert.False(snap2.Threads[0].IsSettled);
 
         // If the thread works again and finishes a second time, it notifies again
@@ -135,6 +155,6 @@ public sealed class OverlayStateReducerTests
         ui = OverlayStateReducer.ReconcileWithSnapshot(ui, snap3);
         BackendSnapshot snap4 = snap1 with { Threads = new[] { done with { LastUpdatedAt = now.AddSeconds(30) } } };
         ui = OverlayStateReducer.ReconcileWithSnapshot(ui, snap4);
-        Assert.Single(ui.DoneNotifications);
+        Assert.Equal(3, ui.Notifications.Count);
     }
 }

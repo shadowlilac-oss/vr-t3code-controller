@@ -30,8 +30,9 @@ public enum HitActionKind
     ClearNewThreadPrompt = 23,
     LaunchNewThread = 24,
     SettleThread = 25,
-    DismissDoneNotification = 26,
+    DismissNotification = 26,
     SettleDoneNotification = 27,
+    FocusPendingNotification = 28,
 }
 
 public sealed record HitZone(

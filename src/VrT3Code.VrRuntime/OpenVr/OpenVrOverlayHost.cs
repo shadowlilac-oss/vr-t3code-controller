@@ -72,9 +72,12 @@ public sealed class OpenVrOverlayHost : IOverlayRuntimeHost
         _vrInitialized = true;
 
         float topBarHeightMeters = _options.WidthMeters * ((float)PanelMetrics.TopBarHeight / PanelMetrics.TopBarWidth);
+        float notifRegionMeters = _options.WidthMeters * (PanelMetrics.BaseBarTop / PanelMetrics.TopBarWidth);
         float drawerHeightMeters = _options.WidthMeters * ((float)PanelMetrics.DrawerHeight / PanelMetrics.DrawerWidth);
 
-        RigidPose topLocalPose = WristPoseMath.ComputeTopBarLocalPose(_options.Hand);
+        RigidPose baseAnchorPose = WristPoseMath.ComputeTopBarLocalPose(_options.Hand);
+        Vector3 upwardShift = Vector3.Transform(new Vector3(0f, notifRegionMeters * 0.5f, 0f), baseAnchorPose.Rotation);
+        RigidPose topLocalPose = baseAnchorPose with { Position = baseAnchorPose.Position + upwardShift };
         RigidPose drawerLocalPose = WristPoseMath.ComputeDrawerLocalPose(topLocalPose, topBarHeightMeters, drawerHeightMeters);
 
         _d3dDevice = D3D11OverlayDevice.Create();

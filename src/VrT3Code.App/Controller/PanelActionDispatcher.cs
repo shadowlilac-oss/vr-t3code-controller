@@ -59,19 +59,40 @@ public sealed class PanelActionDispatcher
             case HitActionKind.SettleThread when !string.IsNullOrWhiteSpace(hit.TargetId):
             {
                 await _backend.SettleThreadAsync(hit.TargetId, cancellationToken);
-                OverlayUiState dismissed = OverlayStateReducer.DismissDoneNotification(uiState, hit.TargetId);
+                OverlayUiState dismissed = OverlayStateReducer.DismissNotification(
+                    uiState,
+                    ThreadOrderingPolicy.DoneNotificationId(hit.TargetId));
                 return OverlayStateReducer.CloseDrawer(dismissed);
             }
 
             case HitActionKind.SettleDoneNotification when !string.IsNullOrWhiteSpace(hit.TargetId):
             {
                 await _backend.SettleThreadAsync(hit.TargetId, cancellationToken);
-                return OverlayStateReducer.DismissDoneNotification(uiState, hit.TargetId);
+                return OverlayStateReducer.DismissNotification(
+                    uiState,
+                    ThreadOrderingPolicy.DoneNotificationId(hit.TargetId));
             }
 
-            case HitActionKind.DismissDoneNotification when !string.IsNullOrWhiteSpace(hit.TargetId):
-                // Strictly hide the notification banner only; NEVER settle the thread.
-                return OverlayStateReducer.DismissDoneNotification(uiState, hit.TargetId);
+            case HitActionKind.FocusPendingNotification when !string.IsNullOrWhiteSpace(hit.TargetId):
+            {
+                int idx = -1;
+                for (int i = 0; i < snapshot.PendingInputs.Count; i++)
+                {
+                    if (string.Equals(snapshot.PendingInputs[i].RequestId, hit.TargetId, StringComparison.Ordinal))
+                    {
+                        idx = i;
+                        break;
+                    }
+                }
+
+                return idx >= 0
+                    ? OverlayStateReducer.FocusPendingOverride(uiState, idx, snapshot.PendingInputs.Count)
+                    : uiState;
+            }
+
+            case HitActionKind.DismissNotification when !string.IsNullOrWhiteSpace(hit.TargetId):
+                // Strictly hide the notification banner only; NEVER settle or decline anything.
+                return OverlayStateReducer.DismissNotification(uiState, hit.TargetId);
 
             case HitActionKind.PeekBehindOverride:
                 _feedScroll.JumpToBottom();

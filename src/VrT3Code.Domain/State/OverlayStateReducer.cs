@@ -18,21 +18,30 @@ public static class OverlayStateReducer
             selectedThreadId = ordered.Count > 0 ? ordered[0].ThreadId : null;
         }
 
-        // Clear dismissed flag if a thread restarts working so future Done transitions notify again
-        var dismissed = new HashSet<string>(state.DismissedDoneThreadIds, StringComparer.Ordinal);
+        // Clear dismissed flags once a thread leaves Done or a pending request is resolved
+        var activePendingNotifIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (PendingInputItem pending in snapshot.PendingInputs)
+        {
+            activePendingNotifIds.Add(ThreadOrderingPolicy.PendingNotificationId(pending.RequestId));
+        }
+
+        var dismissed = new HashSet<string>(state.DismissedNotificationIds, StringComparer.Ordinal);
         foreach (ThreadSummary t in snapshot.Threads)
         {
             if (t.Status != ThreadActivityStatus.Done)
             {
-                dismissed.Remove(t.ThreadId);
+                dismissed.Remove(ThreadOrderingPolicy.DoneNotificationId(t.ThreadId));
             }
         }
 
-        IReadOnlyList<DoneThreadNotification> notifications = ThreadOrderingPolicy.ReconcileDoneNotifications(
-            state.DoneNotifications,
+        dismissed.RemoveWhere(id => id.StartsWith("req-", StringComparison.Ordinal) && !activePendingNotifIds.Contains(id));
+
+        IReadOnlyList<WristNotification> notifications = ThreadOrderingPolicy.ReconcileNotifications(
+            state.Notifications,
             state.LastObservedThreadStatuses,
             dismissed,
-            snapshot.Threads);
+            snapshot.Threads,
+            snapshot.PendingInputs);
 
         var observedStatuses = new Dictionary<string, ThreadActivityStatus>(snapshot.Threads.Count, StringComparer.Ordinal);
         foreach (ThreadSummary t in snapshot.Threads)
@@ -77,26 +86,42 @@ public static class OverlayStateReducer
             IsPeekingBehindOverride = peeking,
             ActiveQuestionDraft = draft,
             NewThreadDraft = newThreadDraft,
-            DoneNotifications = notifications,
-            DismissedDoneThreadIds = dismissed,
+            Notifications = notifications,
+            DismissedNotificationIds = dismissed,
             LastObservedThreadStatuses = observedStatuses,
         };
     }
 
     /// <summary>
-    /// Hides the notification banner ONLY. Does NOT settle the underlying thread.
+    /// Hides the notification banner ONLY. Does NOT settle, decline, or mutate any thread or request.
     /// </summary>
-    public static OverlayUiState DismissDoneNotification(OverlayUiState state, string threadId)
+    public static OverlayUiState DismissNotification(OverlayUiState state, string notificationId)
     {
-        var dismissed = new HashSet<string>(state.DismissedDoneThreadIds, StringComparer.Ordinal) { threadId };
-        DoneThreadNotification[] remaining = state.DoneNotifications
-            .Where(n => !string.Equals(n.ThreadId, threadId, StringComparison.Ordinal))
+        var dismissed = new HashSet<string>(state.DismissedNotificationIds, StringComparer.Ordinal) { notificationId };
+        WristNotification[] remaining = state.Notifications
+            .Where(n => !string.Equals(n.NotificationId, notificationId, StringComparison.Ordinal))
             .ToArray();
 
         return state with
         {
-            DoneNotifications = remaining,
-            DismissedDoneThreadIds = dismissed,
+            Notifications = remaining,
+            DismissedNotificationIds = dismissed,
+        };
+    }
+
+    public static OverlayUiState FocusPendingOverride(OverlayUiState state, int pendingIndex, int pendingCount)
+    {
+        if (pendingCount <= 0)
+        {
+            return state;
+        }
+
+        return state with
+        {
+            ActiveOverrideIndex = Math.Clamp(pendingIndex, 0, pendingCount - 1),
+            IsDrawerOpen = true,
+            IsNewThreadOpen = false,
+            IsPeekingBehindOverride = false,
         };
     }
 

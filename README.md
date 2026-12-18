@@ -10,7 +10,7 @@ Control [T3 Code](https://github.com/pingdotgg/t3code) from your wrist in SteamV
 
 - Displays your T3 Code threads, provider logos, timers, and usage limits on your wrist.
 - Places threads waiting for input at the front and moves finished threads to the back.
-- Shows a top notification bar when a thread finishes, with buttons to settle the thread or dismiss the notice without settling.
+- Stacks up to three notifications above the bar for approvals, agent questions, and finished threads, with buttons to open a prompt, settle a finished thread, or dismiss a notice without changing thread state.
 - Opens a thread drawer to read replies, stop a run, settle a thread, or reply by voice.
 - Handles approvals, agent questions, and new threads inside VR.
 - Mutes your VRChat microphone over OSC while you dictate.

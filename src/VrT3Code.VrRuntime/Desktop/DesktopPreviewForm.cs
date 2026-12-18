@@ -14,7 +14,7 @@ public sealed class DesktopPreviewForm : Form
 {
     private const int Pad = 14;
     private const int Gap = 10;
-    private const float ScaleFactor = 0.52f;
+    private const float ScaleFactor = 0.48f;
 
     private readonly DesktopPanelControl _topBarControl;
     private readonly DesktopPanelControl _drawerControl;

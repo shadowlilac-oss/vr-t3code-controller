@@ -46,8 +46,8 @@ public sealed record OverlayUiState(
     QuestionDraftState? ActiveQuestionDraft,
     NewThreadDraftState NewThreadDraft,
     VoiceSessionState VoiceSession,
-    IReadOnlyList<DoneThreadNotification> DoneNotifications,
-    IReadOnlySet<string> DismissedDoneThreadIds,
+    IReadOnlyList<WristNotification> Notifications,
+    IReadOnlySet<string> DismissedNotificationIds,
     IReadOnlyDictionary<string, ThreadActivityStatus> LastObservedThreadStatuses,
     string? StatusBanner)
 {
@@ -65,8 +65,8 @@ public sealed record OverlayUiState(
         ActiveQuestionDraft: null,
         NewThreadDraft: NewThreadDraftState.Empty,
         VoiceSession: VoiceSessionState.Idle,
-        DoneNotifications: Array.Empty<DoneThreadNotification>(),
-        DismissedDoneThreadIds: new HashSet<string>(StringComparer.Ordinal),
+        Notifications: Array.Empty<WristNotification>(),
+        DismissedNotificationIds: new HashSet<string>(StringComparer.Ordinal),
         LastObservedThreadStatuses: new Dictionary<string, ThreadActivityStatus>(StringComparer.Ordinal),
         StatusBanner: null);
 

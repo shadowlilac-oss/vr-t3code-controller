@@ -74,11 +74,16 @@ public static class ThreadOrderingPolicy
         return ordered;
     }
 
-    public static IReadOnlyList<DoneThreadNotification> ReconcileDoneNotifications(
-        IReadOnlyList<DoneThreadNotification> current,
+    public static string DoneNotificationId(string threadId) => $"done-{threadId}";
+
+    public static string PendingNotificationId(string requestId) => $"req-{requestId}";
+
+    public static IReadOnlyList<WristNotification> ReconcileNotifications(
+        IReadOnlyList<WristNotification> current,
         IReadOnlyDictionary<string, ThreadActivityStatus> previousStatuses,
-        IReadOnlySet<string> dismissedThreadIds,
-        IReadOnlyList<ThreadSummary> incomingThreads)
+        IReadOnlySet<string> dismissedNotificationIds,
+        IReadOnlyList<ThreadSummary> incomingThreads,
+        IReadOnlyList<PendingInputItem> pendingInputs)
     {
         var activeById = new Dictionary<string, ThreadSummary>(StringComparer.Ordinal);
         foreach (ThreadSummary t in incomingThreads)
@@ -89,22 +94,59 @@ public static class ThreadOrderingPolicy
             }
         }
 
-        var next = new List<DoneThreadNotification>(current.Count + 2);
+        var next = new List<WristNotification>(pendingInputs.Count + current.Count + 2);
         var presentIds = new HashSet<string>(StringComparer.Ordinal);
 
-        // Keep existing notifications only if the thread is still Done and not settled
-        foreach (DoneThreadNotification existing in current)
+        // 1. Live pending approvals and agent questions (unless dismissed by the user)
+        foreach (PendingInputItem pending in pendingInputs)
         {
+            string notifId = PendingNotificationId(pending.RequestId);
+            if (dismissedNotificationIds.Contains(notifId) || presentIds.Contains(notifId))
+            {
+                continue;
+            }
+
+            WristNotificationKind kind = pending.Kind == PendingRequestKind.Approval
+                ? WristNotificationKind.ApprovalNeeded
+                : WristNotificationKind.QuestionNeeded;
+
+            string? detail = pending.Kind == PendingRequestKind.Approval
+                ? pending.ApprovalTitle ?? "Approval requested"
+                : BuildQuestionDetail(pending);
+
+            next.Add(new WristNotification(
+                notifId,
+                kind,
+                pending.ThreadId,
+                pending.ProjectName,
+                pending.ProjectMonogram,
+                pending.ProjectAccentHex,
+                pending.ThreadTitle,
+                detail,
+                pending.RequestId,
+                pending.CreatedAt));
+            presentIds.Add(notifId);
+        }
+
+        // 2. Keep existing ThreadDone notifications while thread remains Done and unsettled
+        foreach (WristNotification existing in current)
+        {
+            if (existing.Kind != WristNotificationKind.ThreadDone)
+            {
+                continue;
+            }
+
             if (activeById.TryGetValue(existing.ThreadId, out ThreadSummary? thread) &&
                 thread.Status == ThreadActivityStatus.Done &&
-                !dismissedThreadIds.Contains(existing.ThreadId))
+                !dismissedNotificationIds.Contains(existing.NotificationId) &&
+                !presentIds.Contains(existing.NotificationId))
             {
                 next.Add(existing with { ThreadTitle = thread.Title });
-                presentIds.Add(existing.ThreadId);
+                presentIds.Add(existing.NotificationId);
             }
         }
 
-        // Emit a new notification when a thread transitions into Done (not already Done on initial load)
+        // 3. Emit a new ThreadDone notification when a thread transitions into Done
         foreach (ThreadSummary thread in incomingThreads)
         {
             if (thread.IsSettled || thread.Status != ThreadActivityStatus.Done)
@@ -112,7 +154,8 @@ public static class ThreadOrderingPolicy
                 continue;
             }
 
-            if (presentIds.Contains(thread.ThreadId) || dismissedThreadIds.Contains(thread.ThreadId))
+            string notifId = DoneNotificationId(thread.ThreadId);
+            if (presentIds.Contains(notifId) || dismissedNotificationIds.Contains(notifId))
             {
                 continue;
             }
@@ -121,18 +164,41 @@ public static class ThreadOrderingPolicy
                                       prev != ThreadActivityStatus.Done;
             if (transitionedToDone)
             {
-                next.Insert(0, new DoneThreadNotification(
-                    $"done-{thread.ThreadId}",
+                next.Add(new WristNotification(
+                    notifId,
+                    WristNotificationKind.ThreadDone,
                     thread.ThreadId,
                     thread.ProjectName,
                     thread.ProjectMonogram,
                     thread.ProjectAccentHex,
                     thread.Title,
+                    null,
+                    null,
                     thread.LastUpdatedAt));
-                presentIds.Add(thread.ThreadId);
+                presentIds.Add(notifId);
             }
         }
 
+        // Priority sort: Approvals -> Questions -> Done, newest first within each kind
+        next.Sort(static (a, b) =>
+        {
+            int kindCmp = ((int)a.Kind).CompareTo((int)b.Kind);
+            return kindCmp != 0 ? kindCmp : b.CreatedAt.CompareTo(a.CreatedAt);
+        });
+
         return next;
+    }
+
+    private static string BuildQuestionDetail(PendingInputItem pending)
+    {
+        if (pending.Questions is null || pending.Questions.Count == 0)
+        {
+            return "Input requested";
+        }
+
+        string firstHeader = pending.Questions[0].Header;
+        return pending.Questions.Count > 1
+            ? $"{firstHeader} ({pending.Questions.Count} questions)"
+            : firstHeader;
     }
 }

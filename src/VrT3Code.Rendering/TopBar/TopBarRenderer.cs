@@ -29,8 +29,8 @@ public sealed class TopBarRenderer
         hitZones.Clear();
         canvas.Clear(SKColors.Transparent);
 
-        // Compact floating notification bar above the base bar when any thread finishes
-        NotificationBarRenderer.Draw(canvas, uiState.DoneNotifications, hoveredZoneId, fonts, hitZones);
+        // Stacked floating notifications above the base bar (approvals, questions, done threads)
+        NotificationBarRenderer.Draw(canvas, uiState.Notifications, hoveredZoneId, fonts, hitZones);
 
         SKRect outer = PanelMetrics.BaseBarOuterBounds;
         CanvasPrimitives.DrawRoundedSurface(canvas, outer, PanelMetrics.OuterRadius, T3Palette.PanelBackground, T3Palette.BorderSubtle, 1.5f);

@@ -58,7 +58,7 @@ public sealed class TopBarRendererTests
     }
 
     [Fact]
-    public void RendersDoneNotificationBarWithVrSizedSettleAndDismissHitZones()
+    public void RendersStackedMixedNotificationsWithVrSizedActionAndDismissHitZones()
     {
         using var bmp = new SKBitmap(PanelMetrics.TopBarWidth, PanelMetrics.TopBarHeight);
         using var canvas = new SKCanvas(bmp);
@@ -67,19 +67,27 @@ public sealed class TopBarRendererTests
         var hitZones = new HitZoneRegistry();
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        var notice = new DoneThreadNotification("done-t2", "t2", "web-client", "WC", "#f97316", "Verify voice stream framing", now);
-        OverlayUiState ui = OverlayUiState.Initial with { DoneNotifications = new[] { notice } };
+        var notifications = new[]
+        {
+            new WristNotification("req-1", WristNotificationKind.ApprovalNeeded, "t1", "api-server", "AS", "#8b5cf6", "Refactor session token cache", "Run shell command", "req-1", now),
+            new WristNotification("req-2", WristNotificationKind.QuestionNeeded, "t2", "vr-overlay", "VR", "#38bdf8", "Calibrate wrist panel anchor", "Glance visibility (2 questions)", "req-2", now),
+            new WristNotification("done-t3", WristNotificationKind.ThreadDone, "t3", "web-client", "WC", "#f97316", "Verify voice stream framing", null, null, now),
+        };
+        OverlayUiState ui = OverlayUiState.Initial with { Notifications = notifications };
 
         renderer.Render(canvas, BackendSnapshot.Empty with { IsConnected = true }, ui, 0f, null, now, 1000, fonts, hitZones);
 
-        HitZone openZone = Assert.Single(hitZones.Zones, z => z.Action == HitActionKind.SelectThread && z.TargetId == "t2");
-        HitZone settleZone = Assert.Single(hitZones.Zones, z => z.Action == HitActionKind.SettleDoneNotification && z.TargetId == "t2");
-        HitZone dismissZone = Assert.Single(hitZones.Zones, z => z.Action == HitActionKind.DismissDoneNotification && z.TargetId == "t2");
+        Assert.Equal(3, hitZones.Zones.Count(z => z.Action == HitActionKind.DismissNotification));
+        Assert.Single(hitZones.Zones, z => z.Action == HitActionKind.SettleDoneNotification && z.TargetId == "t3");
+        Assert.Contains(hitZones.Zones, z => z.Action == HitActionKind.FocusPendingNotification && z.TargetId == "req-1");
+        Assert.Contains(hitZones.Zones, z => z.Action == HitActionKind.FocusPendingNotification && z.TargetId == "req-2");
 
-        Assert.True(settleZone.Bounds.Height >= 74f && settleZone.Bounds.Width >= 180f);
-        Assert.True(dismissZone.Bounds.Height >= 74f && dismissZone.Bounds.Width >= 90f);
-        Assert.True(openZone.Bounds.Right <= settleZone.Bounds.Left);
-        Assert.True(settleZone.Bounds.Right <= dismissZone.Bounds.Left);
+        foreach (HitZone zone in hitZones.Zones)
+        {
+            Assert.True(PanelMetrics.TopBarBounds.Contains(zone.Bounds), $"Zone {zone.ZoneId} out of bounds.");
+            Assert.True(zone.Bounds.Height >= 74f, $"Zone {zone.ZoneId} too short for VR tap ({zone.Bounds.Height}px).");
+            Assert.True(zone.Bounds.Width >= 88f, $"Zone {zone.ZoneId} too narrow for VR tap ({zone.Bounds.Width}px).");
+        }
     }
 
     [Fact]
