@@ -8,7 +8,7 @@
   "limitsMode": "active",
   "wrist": {
     "hand": "left",
-    "widthMeters": 0.24,
+    "widthMeters": 0.28,
     "curvature": 0.18,
     "showDotThreshold": 0.62,
     "hideDotThreshold": 0.44

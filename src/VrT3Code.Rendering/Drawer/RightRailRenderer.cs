@@ -163,10 +163,10 @@ public static class RightRailRenderer
             return;
         }
 
-        float bannerH = 74f;
+        float bannerH = 92f;
         var bannerRect = new SKRect(feedArea.Left, feedArea.Bottom - bannerH, feedArea.Right - 8f, feedArea.Bottom);
         SKColor border = voice.State == VoiceCaptureState.Error ? T3Palette.StatusError : T3Palette.MicRecordingStroke;
-        CanvasPrimitives.DrawRoundedSurface(canvas, bannerRect, 14f, T3Palette.ElevatedSurface, border, 1.6f);
+        CanvasPrimitives.DrawRoundedSurface(canvas, bannerRect, 16f, T3Palette.ElevatedSurface, border, 1.8f);
 
         string display = voice.State switch
         {
@@ -178,17 +178,17 @@ public static class RightRailRenderer
                 : voice.CombinedTranscript,
         };
 
-        float cancelW = 112f;
-        float cancelH = 48f;
-        var cancelRect = new SKRect(bannerRect.Right - 14f - cancelW, bannerRect.MidY - (cancelH * 0.5f), bannerRect.Right - 14f, bannerRect.MidY + (cancelH * 0.5f));
+        float cancelW = 168f;
+        float cancelH = 72f;
+        var cancelRect = new SKRect(bannerRect.Right - 10f - cancelW, bannerRect.MidY - (cancelH * 0.5f), bannerRect.Right - 10f, bannerRect.MidY + (cancelH * 0.5f));
 
         string clipped = TextWrapHelper.Ellipsize(display, fonts.Body, cancelRect.Left - bannerRect.Left - 32f);
         SKColor textColor = voice.State == VoiceCaptureState.Error ? T3Palette.StatusError : T3Palette.TextPrimary;
-        CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, clipped, bannerRect.Left + 18f, bannerRect.MidY, fonts.Body, textColor);
+        CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, clipped, bannerRect.Left + 20f, bannerRect.MidY, fonts.Body, textColor);
 
         SKColor cancelBg = hoveredZoneId == "voice-cancel" ? T3Palette.CardHoverBackground : T3Palette.CardBackground;
-        CanvasPrimitives.DrawRoundedSurface(canvas, cancelRect, 10f, cancelBg, T3Palette.BorderStrong, 1.4f);
-        CanvasPrimitives.DrawCenteredText(canvas, "Cancel", cancelRect.MidX, cancelRect.MidY, fonts.SmallMedium, T3Palette.TextPrimary);
+        CanvasPrimitives.DrawRoundedSurface(canvas, cancelRect, 14f, cancelBg, T3Palette.BorderStrong, 1.6f);
+        CanvasPrimitives.DrawCenteredText(canvas, "Cancel", cancelRect.MidX, cancelRect.MidY, fonts.Heading, T3Palette.TextPrimary);
         hitZones.RegisterRect("voice-cancel", HitActionKind.CancelVoiceRecord, cancelRect);
     }
 }

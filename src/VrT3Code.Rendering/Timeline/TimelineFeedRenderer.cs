@@ -77,12 +77,12 @@ public static class TimelineFeedRenderer
             DrawScrollbar(canvas, viewport, measured.TotalHeight, scrollOffsetPx);
         }
 
-        // VR-sized jump-to-bottom floating circle when user scrolled up
+        // VR-sized jump-to-bottom floating circle (84x84) when user scrolled up
         if (showJumpToBottom)
         {
-            float jumpR = 30f;
-            float cx = viewport.Right - 44f;
-            float cy = viewport.Bottom - 40f;
+            float jumpR = 42f;
+            float cx = viewport.Right - 54f;
+            float cy = viewport.Bottom - 50f;
             SKColor fill = hoveredZoneId == "feed-jump-bottom" ? T3Palette.CardHoverBackground : T3Palette.ElevatedSurface;
             using var fillPaint = new SKPaint { Color = fill, IsAntialias = true };
             canvas.DrawCircle(cx, cy, jumpR, fillPaint);
@@ -92,10 +92,10 @@ public static class TimelineFeedRenderer
                 Color = T3Palette.BorderStrong,
                 IsAntialias = true,
                 Style = SKPaintStyle.Stroke,
-                StrokeWidth = 1.6f,
+                StrokeWidth = 1.8f,
             };
             canvas.DrawCircle(cx, cy, jumpR, strokePaint);
-            VectorIcons.DrawDownArrow(canvas, cx, cy, 11f, T3Palette.TextPrimary);
+            VectorIcons.DrawDownArrow(canvas, cx, cy, 14f, T3Palette.TextPrimary);
 
             hitZones.RegisterCircle("feed-jump-bottom", HitActionKind.JumpToFeedBottom, cx, cy, jumpR);
         }

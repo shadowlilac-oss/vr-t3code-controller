@@ -10,7 +10,7 @@ namespace VrT3Code.VrRuntime.OpenVr;
 
 public sealed record OpenVrHostOptions(
     WristHand Hand = WristHand.Left,
-    float WidthMeters = 0.24f,
+    float WidthMeters = 0.28f,
     float Curvature = 0.18f,
     float ShowDotThreshold = 0.62f,
     float HideDotThreshold = 0.44f);

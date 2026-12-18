@@ -8,7 +8,7 @@ public sealed class WristOverlayConfig
 {
     public string Hand { get; set; } = "left";
 
-    public float WidthMeters { get; set; } = 0.24f;
+    public float WidthMeters { get; set; } = 0.28f;
 
     public float Curvature { get; set; } = 0.18f;
 

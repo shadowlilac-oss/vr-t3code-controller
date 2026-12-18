@@ -27,24 +27,24 @@ public static class ToolGroupRowRenderer
 
         CanvasPrimitives.DrawRoundedSurface(canvas, rowRect, 12f, bg, border, 1.2f);
 
-        float headerMidY = rowRect.Top + 24f;
+        float headerMidY = rowRect.Top + 30f;
         SKColor iconColor = row.IsError ? T3Palette.StatusError : T3Palette.TextSecondary;
-        VectorIcons.DrawWrench(canvas, rowRect.Left + 24f, headerMidY, 9f, iconColor);
+        VectorIcons.DrawWrench(canvas, rowRect.Left + 26f, headerMidY, 10f, iconColor);
 
-        string summary = TextWrapHelper.Ellipsize(row.Label ?? "Ran tools", fonts.BodyMedium, rowRect.Width - 96f);
+        string summary = TextWrapHelper.Ellipsize(row.Label ?? "Ran tools", fonts.BodyMedium, rowRect.Width - 104f);
         CanvasPrimitives.DrawVerticallyCenteredLeftText(
             canvas,
             summary,
-            rowRect.Left + 46f,
+            rowRect.Left + 48f,
             headerMidY,
             fonts.BodyMedium,
             row.IsError ? T3Palette.StatusError : T3Palette.TextPrimary);
 
-        VectorIcons.DrawChevron(canvas, rowRect.Right - 24f, headerMidY, 5.5f, row.IsExpanded, T3Palette.TextMuted);
+        VectorIcons.DrawChevron(canvas, rowRect.Right - 26f, headerMidY, 6.5f, row.IsExpanded, T3Palette.TextMuted);
 
         if (row.IsExpanded && row.ToolSteps is { Count: > 0 })
         {
-            float stepY = rowRect.Top + 52f;
+            float stepY = rowRect.Top + 62f;
             foreach (ToolStepItem step in row.ToolSteps)
             {
                 bool failed = step.Status == ToolStepStatus.Error;
@@ -68,7 +68,7 @@ public static class ToolGroupRowRenderer
             }
         }
 
-        var headerHit = new SKRect(rowRect.Left, rowRect.Top, rowRect.Right, rowRect.Top + 48f);
+        var headerHit = new SKRect(rowRect.Left, rowRect.Top, rowRect.Right, rowRect.Top + 60f);
         SKRect visible = SKRect.Intersect(headerHit, clipViewport);
         if (!visible.IsEmpty && !string.IsNullOrEmpty(row.TargetId))
         {

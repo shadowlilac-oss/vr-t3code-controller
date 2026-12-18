@@ -40,8 +40,8 @@ public static class QuestionOverrideRenderer
         float contentLeft = 32f;
         float contentRight = allowVoiceCustom ? 1316f : PanelMetrics.DrawerWidth - 32f;
 
-        // Multi-question step selector pills if > 1 question
-        float promptTop = 94f;
+        // Multi-question step selector pills if > 1 question (68px tall VR targets)
+        float promptTop = 112f;
         if (item.Questions.Count > 1)
         {
             float px = contentLeft;
@@ -51,29 +51,29 @@ public static class QuestionOverrideRenderer
                 bool isCurrent = i == qIndex;
                 bool isAnswered = IsQuestionAnswered(stepQ, draft);
                 string stepText = $"{i + 1}. {stepQ.Header}";
-                float pillW = Math.Clamp(fonts.SmallMedium.MeasureText(stepText) + 34f, 120f, 320f);
-                var pillRect = new SKRect(px, 88f, px + pillW, 134f);
+                float pillW = Math.Clamp(fonts.BodyMedium.MeasureText(stepText) + 46f, 176f, 360f);
+                var pillRect = new SKRect(px, 110f, px + pillW, 178f);
 
                 SKColor bg = isCurrent ? T3Palette.CardSelectedBackground : T3Palette.CardBackground;
                 SKColor border = isCurrent
                     ? T3Palette.StatusInput
                     : isAnswered
                         ? T3Palette.StatusDone
-                        : T3Palette.BorderSubtle;
-                CanvasPrimitives.DrawRoundedSurface(canvas, pillRect, 10f, bg, border, 1.5f);
+                        : T3Palette.BorderStrong;
+                CanvasPrimitives.DrawRoundedSurface(canvas, pillRect, 14f, bg, border, 1.7f);
                 CanvasPrimitives.DrawCenteredText(
                     canvas,
-                    TextWrapHelper.Ellipsize(stepText, fonts.SmallMedium, pillW - 20f),
+                    TextWrapHelper.Ellipsize(stepText, fonts.BodyMedium, pillW - 24f),
                     pillRect.MidX,
                     pillRect.MidY,
-                    fonts.SmallMedium,
+                    fonts.BodyMedium,
                     isCurrent ? T3Palette.TextPrimary : T3Palette.TextSecondary);
                 hitZones.RegisterRect($"q-step-{i}", HitActionKind.SelectQuestionStep, pillRect, item.RequestId, index: i);
 
-                px = pillRect.Right + 12f;
+                px = pillRect.Right + 14f;
             }
 
-            promptTop = 152f;
+            promptTop = 194f;
         }
 
         // Question prompt text
@@ -85,7 +85,7 @@ public static class QuestionOverrideRenderer
             py += 32f;
         }
 
-        // Option buttons (big VR targets >= 64px)
+        // Option buttons (large VR targets: 72-82px tall)
         IReadOnlyList<string> selectedLabels = draft is not null &&
                                                draft.SelectedOptionLabelsByQuestionId.TryGetValue(question.QuestionId, out IReadOnlyList<string>? sel)
             ? sel
@@ -93,7 +93,7 @@ public static class QuestionOverrideRenderer
 
         float optY = py + 12f;
         int visibleOptions = Math.Min(4, question.Options.Count);
-        float optH = visibleOptions >= 4 ? 64f : 72f;
+        float optH = visibleOptions >= 4 ? 72f : 80f;
         float optGap = 12f;
 
         for (int i = 0; i < visibleOptions; i++)
@@ -147,8 +147,8 @@ public static class QuestionOverrideRenderer
 
             if (!string.IsNullOrWhiteSpace(customText))
             {
-                var customBox = new SKRect(contentLeft, 514f, contentRight - 224f, 586f);
-                CanvasPrimitives.DrawRoundedSurface(canvas, customBox, 12f, T3Palette.ElevatedSurface, T3Palette.StatusInput, 1.5f);
+                var customBox = new SKRect(contentLeft, 548f, contentRight - 256f, 632f);
+                CanvasPrimitives.DrawRoundedSurface(canvas, customBox, 14f, T3Palette.ElevatedSurface, T3Palette.StatusInput, 1.6f);
                 string clipped = TextWrapHelper.Ellipsize($"Custom: {customText}", fonts.Body, customBox.Width - 28f);
                 CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, clipped, customBox.Left + 16f, customBox.MidY, fonts.Body, T3Palette.TextPrimary);
             }
@@ -156,7 +156,7 @@ public static class QuestionOverrideRenderer
             RightRailRenderer.DrawMicCircle(
                 canvas,
                 PanelMetrics.RightRailCenterX,
-                316f,
+                348f,
                 PanelMetrics.ActionCircleRadius,
                 voice,
                 voiceAvailable,
@@ -166,16 +166,16 @@ public static class QuestionOverrideRenderer
                 canvas,
                 "Custom answer",
                 PanelMetrics.RightRailCenterX,
-                316f + PanelMetrics.ActionCircleRadius + 26f,
+                348f + PanelMetrics.ActionCircleRadius + 28f,
                 fonts.Badge,
                 T3Palette.TextMuted);
         }
 
-        // Submit / Next VR button
+        // Submit / Next VR button (240x84)
         bool allComplete = OverlayStateReducer.BuildQuestionAnswersIfComplete(item, draft) is not null;
         bool hasNextUnanswered = item.Questions.Count > 1 && qIndex < item.Questions.Count - 1 && !allComplete;
         string submitLabel = hasNextUnanswered ? "Next" : "Submit";
-        var submitRect = new SKRect(contentRight - 208f, 514f, contentRight, 586f);
+        var submitRect = new SKRect(contentRight - 240f, 548f, contentRight, 632f);
 
         bool canTapSubmit = hasNextUnanswered || allComplete;
         SKColor submitFill = !canTapSubmit

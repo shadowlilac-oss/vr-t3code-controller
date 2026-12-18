@@ -82,7 +82,9 @@ public sealed class DrawerOverrideRendererTests
         foreach (HitZone zone in customAllowedZones.Zones)
         {
             Assert.True(PanelMetrics.DrawerBounds.Contains(zone.Bounds), $"Zone {zone.ZoneId} out of bounds.");
-            Assert.True(zone.Bounds.Height >= 44f, $"Zone {zone.ZoneId} too short for VR tap.");
+            float minHeight = zone.Action == HitActionKind.SelectQuestionStep ? 68f : 74f;
+            Assert.True(zone.Bounds.Height >= minHeight, $"Zone {zone.ZoneId} too short for VR tap ({zone.Bounds.Height}px).");
+            Assert.True(zone.Bounds.Width >= 88f, $"Zone {zone.ZoneId} too narrow for VR tap ({zone.Bounds.Width}px).");
         }
     }
 

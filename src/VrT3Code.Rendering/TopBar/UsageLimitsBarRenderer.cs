@@ -21,23 +21,23 @@ public static class UsageLimitsBarRenderer
         T3Fonts fonts,
         HitZoneRegistry hitZones)
     {
-        float toggleW = 114f;
-        float toggleH = 44f;
+        float toggleW = 172f;
+        float toggleH = 84f;
         var toggleRect = new SKRect(
-            PanelMetrics.TopBarWidth - 26f - toggleW,
-            PanelMetrics.UsageSectionTop + 26f,
-            PanelMetrics.TopBarWidth - 26f,
-            PanelMetrics.UsageSectionTop + 26f + toggleH);
+            PanelMetrics.TopBarWidth - 24f - toggleW,
+            PanelMetrics.UsageSectionTop + 6f,
+            PanelMetrics.TopBarWidth - 24f,
+            PanelMetrics.UsageSectionTop + 6f + toggleH);
 
         SKColor pillBg = isToggleHovered ? T3Palette.CardHoverBackground : T3Palette.CardBackground;
-        SKColor pillBorder = mode == UsageLimitsMode.Pinned ? T3Palette.BorderSelected : T3Palette.BorderSubtle;
-        CanvasPrimitives.DrawRoundedSurface(canvas, toggleRect, 11f, pillBg, pillBorder, 1.4f);
+        SKColor pillBorder = mode == UsageLimitsMode.Pinned ? T3Palette.BorderSelected : T3Palette.BorderStrong;
+        CanvasPrimitives.DrawRoundedSurface(canvas, toggleRect, 14f, pillBg, pillBorder, 1.6f);
         CanvasPrimitives.DrawCenteredText(
             canvas,
             mode == UsageLimitsMode.Pinned ? "Pinned" : "Active",
             toggleRect.MidX,
             toggleRect.MidY,
-            fonts.SmallMedium,
+            fonts.BodyMedium,
             mode == UsageLimitsMode.Pinned ? T3Palette.TextPrimary : T3Palette.TextSecondary);
 
         hitZones.RegisterRect("limits-mode-toggle", HitActionKind.ToggleLimitsMode, toggleRect);

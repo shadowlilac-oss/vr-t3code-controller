@@ -6,7 +6,7 @@ using VrT3Code.Rendering.Theme;
 namespace VrT3Code.Rendering.TopBar;
 
 /// <summary>
-/// Renders a compact floating notification bar above the wrist base bar when a thread finishes.
+/// Renders a VR-sized floating notification bar above the wrist base bar when a thread finishes.
 /// Tapping Settle settles that thread; tapping X only hides the notification without settling.
 /// </summary>
 public static class NotificationBarRenderer
@@ -28,55 +28,55 @@ public static class NotificationBarRenderer
         CanvasPrimitives.DrawRoundedSurface(
             canvas,
             bar,
-            16f,
+            20f,
             T3Palette.CardBackground,
-            T3Palette.WithAlpha(T3Palette.StatusDone, 145),
-            1.5f);
+            T3Palette.WithAlpha(T3Palette.StatusDone, 155),
+            1.6f);
 
         float midY = bar.MidY;
+        float btnH = 78f;
 
-        // Close (X) button on far right — ONLY hides the notification, NEVER settles
-        float closeW = 50f;
-        float btnH = 44f;
+        // Close (X) button on far right (96x78 VR target) — ONLY hides the notification, NEVER settles
+        float closeW = 96f;
         var closeRect = new SKRect(bar.Right - 10f - closeW, midY - (btnH * 0.5f), bar.Right - 10f, midY + (btnH * 0.5f));
         SKColor closeBg = hoveredZoneId == "notif-dismiss" ? T3Palette.CardHoverBackground : T3Palette.ElevatedSurface;
-        CanvasPrimitives.DrawRoundedSurface(canvas, closeRect, 10f, closeBg, T3Palette.BorderStrong, 1.3f);
-        VectorIcons.DrawCloseX(canvas, closeRect.MidX, closeRect.MidY, 8.5f, T3Palette.TextSecondary, 2.4f);
+        CanvasPrimitives.DrawRoundedSurface(canvas, closeRect, 14f, closeBg, T3Palette.BorderStrong, 1.6f);
+        VectorIcons.DrawCloseX(canvas, closeRect.MidX, closeRect.MidY, 13.5f, T3Palette.TextPrimary, 3.4f);
         hitZones.RegisterRect("notif-dismiss", HitActionKind.DismissDoneNotification, closeRect, active.ThreadId);
 
-        // Settle button immediately to the left of X
-        float settleW = 116f;
-        var settleRect = new SKRect(closeRect.Left - 10f - settleW, midY - (btnH * 0.5f), closeRect.Left - 10f, midY + (btnH * 0.5f));
+        // Settle button beside X with generous spacing (196x78 VR target)
+        float settleW = 196f;
+        var settleRect = new SKRect(closeRect.Left - 14f - settleW, midY - (btnH * 0.5f), closeRect.Left - 14f, midY + (btnH * 0.5f));
         SKColor settleBg = hoveredZoneId == "notif-settle"
-            ? T3Palette.WithAlpha(T3Palette.StatusDone, 62)
-            : T3Palette.WithAlpha(T3Palette.StatusDone, 36);
-        CanvasPrimitives.DrawRoundedSurface(canvas, settleRect, 10f, settleBg, T3Palette.StatusDone, 1.4f);
-        CanvasPrimitives.DrawCenteredText(canvas, "Settle", settleRect.MidX, settleRect.MidY, fonts.SmallMedium, T3Palette.StatusDone);
+            ? T3Palette.WithAlpha(T3Palette.StatusDone, 66)
+            : T3Palette.WithAlpha(T3Palette.StatusDone, 40);
+        CanvasPrimitives.DrawRoundedSurface(canvas, settleRect, 14f, settleBg, T3Palette.StatusDone, 1.8f);
+        CanvasPrimitives.DrawCenteredText(canvas, "Settle", settleRect.MidX, settleRect.MidY, fonts.Heading, T3Palette.StatusDone);
         hitZones.RegisterRect("notif-settle", HitActionKind.SettleDoneNotification, settleRect, active.ThreadId);
 
-        float textRightLimit = settleRect.Left - 16f;
+        float textRightLimit = settleRect.Left - 18f;
 
         if (notifications.Count > 1)
         {
             string moreLabel = $"+{notifications.Count - 1} more";
-            float moreW = fonts.Badge.MeasureText(moreLabel) + 22f;
-            var moreRect = new SKRect(textRightLimit - moreW, midY - 15f, textRightLimit, midY + 15f);
-            CanvasPrimitives.DrawRoundedSurface(canvas, moreRect, 8f, T3Palette.ElevatedSurface, T3Palette.BorderSubtle, 1f);
-            CanvasPrimitives.DrawCenteredText(canvas, moreLabel, moreRect.MidX, moreRect.MidY, fonts.Badge, T3Palette.TextSecondary);
-            textRightLimit = moreRect.Left - 12f;
+            float moreW = fonts.SmallMedium.MeasureText(moreLabel) + 28f;
+            var moreRect = new SKRect(textRightLimit - moreW, midY - 20f, textRightLimit, midY + 20f);
+            CanvasPrimitives.DrawRoundedSurface(canvas, moreRect, 10f, T3Palette.ElevatedSurface, T3Palette.BorderSubtle, 1.2f);
+            CanvasPrimitives.DrawCenteredText(canvas, moreLabel, moreRect.MidX, moreRect.MidY, fonts.SmallMedium, T3Palette.TextSecondary);
+            textRightLimit = moreRect.Left - 14f;
         }
 
         // Left check icon + project monogram + clickable message body
-        VectorIcons.DrawCheckCircle(canvas, bar.Left + 26f, midY, 10.5f, T3Palette.StatusDone);
+        VectorIcons.DrawCheckCircle(canvas, bar.Left + 34f, midY, 14.5f, T3Palette.StatusDone);
 
-        var monoRect = new SKRect(bar.Left + 48f, midY - 15f, bar.Left + 78f, midY + 15f);
+        var monoRect = new SKRect(bar.Left + 62f, midY - 19f, bar.Left + 100f, midY + 19f);
         CanvasPrimitives.DrawProjectMonogram(canvas, monoRect, active.ProjectMonogram, active.ProjectAccentHex, fonts);
 
         string message = $"{active.ProjectName} · {active.ThreadTitle} is done";
-        string clipped = TextWrapHelper.Ellipsize(message, fonts.BodyMedium, Math.Max(80f, textRightLimit - (monoRect.Right + 12f)));
-        CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, clipped, monoRect.Right + 12f, midY, fonts.BodyMedium, T3Palette.TextPrimary);
+        string clipped = TextWrapHelper.Ellipsize(message, fonts.Heading, Math.Max(100f, textRightLimit - (monoRect.Right + 14f)));
+        CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, clipped, monoRect.Right + 14f, midY, fonts.Heading, T3Palette.TextPrimary);
 
-        var bodyHit = new SKRect(bar.Left + 4f, bar.Top + 4f, settleRect.Left - 6f, bar.Bottom - 4f);
+        var bodyHit = new SKRect(bar.Left + 6f, bar.Top + 6f, settleRect.Left - 10f, bar.Bottom - 6f);
         hitZones.RegisterRect("notif-open", HitActionKind.SelectThread, bodyHit, active.ThreadId);
     }
 }

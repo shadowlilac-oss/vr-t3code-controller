@@ -20,27 +20,28 @@ public static class NewThreadDrawerRenderer
         T3Fonts fonts,
         HitZoneRegistry hitZones)
     {
-        // Header
-        CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, "New Thread", 32f, 40f, fonts.TitleLarge, T3Palette.TextPrimary);
-        var closeRect = new SKRect(PanelMetrics.DrawerWidth - 28f - 58f, 14f, PanelMetrics.DrawerWidth - 28f, 66f);
-        SKColor closeBg = hoveredZoneId == "drawer-close" ? T3Palette.CardHoverBackground : T3Palette.CardBackground;
-        CanvasPrimitives.DrawRoundedSurface(canvas, closeRect, 12f, closeBg, T3Palette.BorderStrong, 1.5f);
-        VectorIcons.DrawCloseX(canvas, closeRect.MidX, closeRect.MidY, 10f, T3Palette.TextPrimary, 2.8f);
+        // Header (96px tall with 92x74 VR close button)
+        float headerMidY = PanelMetrics.DrawerHeaderHeight * 0.5f;
+        CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, "New Thread", 32f, headerMidY, fonts.TitleLarge, T3Palette.TextPrimary);
+        var closeRect = new SKRect(PanelMetrics.DrawerWidth - 24f - 92f, 11f, PanelMetrics.DrawerWidth - 24f, PanelMetrics.DrawerHeaderHeight - 11f);
+        SKColor closeBg = hoveredZoneId == "drawer-close" ? T3Palette.CardHoverBackground : T3Palette.ElevatedSurface;
+        CanvasPrimitives.DrawRoundedSurface(canvas, closeRect, 14f, closeBg, T3Palette.BorderStrong, 1.6f);
+        VectorIcons.DrawCloseX(canvas, closeRect.MidX, closeRect.MidY, 13.5f, T3Palette.TextPrimary, 3.4f);
         hitZones.RegisterRect("drawer-close", HitActionKind.CloseDrawer, closeRect);
 
         using var sep = new SKPaint { Color = T3Palette.BorderSubtle, StrokeWidth = 1.2f };
-        canvas.DrawLine(24f, 76f, PanelMetrics.DrawerWidth - 24f, 76f, sep);
+        canvas.DrawLine(24f, PanelMetrics.DrawerHeaderHeight, PanelMetrics.DrawerWidth - 24f, PanelMetrics.DrawerHeaderHeight, sep);
 
         NewThreadDraftState draft = uiState.NewThreadDraft;
         float left = 32f;
         float pillsRight = 1316f;
 
-        // Row 1: Environment pills
+        // Row 1: Environment pills (68px tall)
         DrawPillRow(
             canvas,
             "Environment",
             left,
-            96f,
+            112f,
             pillsRight,
             snapshot.Environments.Select(e => (e.EnvironmentId, e.Name, e.EnvironmentId == draft.SelectedEnvironmentId)).ToArray(),
             HitActionKind.SelectNewThreadEnv,
@@ -62,7 +63,7 @@ public static class NewThreadDrawerRenderer
             canvas,
             "Project",
             left,
-            174f,
+            194f,
             pillsRight,
             projects.Select(p => (p.ProjectId, p.Name, p.ProjectId == draft.SelectedProjectId)).ToArray(),
             HitActionKind.SelectNewThreadProject,
@@ -85,7 +86,7 @@ public static class NewThreadDrawerRenderer
             canvas,
             "Provider",
             left,
-            252f,
+            276f,
             pillsRight,
             providers.Select(p => (ProviderKindParser.ToProtocolId(p.Kind), p.DisplayName, p.Kind == draft.SelectedProvider)).ToArray(),
             HitActionKind.SelectNewThreadProvider,
@@ -95,7 +96,7 @@ public static class NewThreadDrawerRenderer
             hitZones);
 
         // Voice draft box
-        var draftBox = new SKRect(left, 336f, pillsRight, 492f);
+        var draftBox = new SKRect(left, 364f, pillsRight, 526f);
         CanvasPrimitives.DrawRoundedSurface(canvas, draftBox, 14f, T3Palette.CardBackground, T3Palette.BorderSubtle, 1.5f);
 
         string displayPrompt = uiState.VoiceSession.State is VoiceCaptureState.Recording or VoiceCaptureState.Transcribing &&
@@ -124,15 +125,15 @@ public static class NewThreadDrawerRenderer
             }
         }
 
-        // Bottom Clear + Launch buttons
+        // Bottom Clear (200x84) + Launch (290x84) buttons
         bool canLaunch = !string.IsNullOrWhiteSpace(draft.PromptText) && draft.SelectedProjectId is not null;
-        var clearRect = new SKRect(left, 514f, left + 168f, 588f);
-        SKColor clearBg = hoveredZoneId == "nt-clear" ? T3Palette.CardHoverBackground : T3Palette.CardBackground;
-        CanvasPrimitives.DrawRoundedSurface(canvas, clearRect, 14f, clearBg, T3Palette.BorderStrong, 1.5f);
+        var clearRect = new SKRect(left, 548f, left + 200f, 632f);
+        SKColor clearBg = hoveredZoneId == "nt-clear" ? T3Palette.CardHoverBackground : T3Palette.ElevatedSurface;
+        CanvasPrimitives.DrawRoundedSurface(canvas, clearRect, 14f, clearBg, T3Palette.BorderStrong, 1.6f);
         CanvasPrimitives.DrawCenteredText(canvas, "Clear", clearRect.MidX, clearRect.MidY, fonts.Heading, T3Palette.TextSecondary);
         hitZones.RegisterRect("nt-clear", HitActionKind.ClearNewThreadPrompt, clearRect);
 
-        var launchRect = new SKRect(pillsRight - 260f, 514f, pillsRight, 588f);
+        var launchRect = new SKRect(pillsRight - 290f, 548f, pillsRight, 632f);
         SKColor launchBg = !canLaunch
             ? T3Palette.CardBackground
             : hoveredZoneId == "nt-launch"
@@ -170,34 +171,34 @@ public static class NewThreadDrawerRenderer
         T3Fonts fonts,
         HitZoneRegistry hitZones)
     {
-        float midY = top + 28f;
-        CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, rowLabel, left, midY, fonts.SmallMedium, T3Palette.TextMuted);
+        float midY = top + 34f;
+        CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, rowLabel, left, midY, fonts.BodyMedium, T3Palette.TextMuted);
 
-        float x = left + 158f;
+        float x = left + 172f;
         for (int i = 0; i < options.Length; i++)
         {
             var opt = options[i];
-            float w = Math.Clamp(fonts.BodyMedium.MeasureText(opt.Label) + 42f, 124f, 260f);
+            float w = Math.Clamp(fonts.BodyMedium.MeasureText(opt.Label) + 48f, 156f, 280f);
             if (x + w > right)
             {
                 break;
             }
 
             string zoneId = $"{idPrefix}-{opt.Id}";
-            var rect = new SKRect(x, top, x + w, top + 56f);
+            var rect = new SKRect(x, top, x + w, top + 68f);
             SKColor bg = opt.Selected
                 ? T3Palette.CardSelectedBackground
                 : hoveredZoneId == zoneId
                     ? T3Palette.CardHoverBackground
                     : T3Palette.CardBackground;
-            SKColor border = opt.Selected ? T3Palette.BorderSelected : T3Palette.BorderSubtle;
-            CanvasPrimitives.DrawRoundedSurface(canvas, rect, 12f, bg, border, opt.Selected ? 2f : 1.4f);
+            SKColor border = opt.Selected ? T3Palette.BorderSelected : T3Palette.BorderStrong;
+            CanvasPrimitives.DrawRoundedSurface(canvas, rect, 14f, bg, border, opt.Selected ? 2f : 1.5f);
 
             string clipped = TextWrapHelper.Ellipsize(opt.Label, fonts.BodyMedium, w - 24f);
             CanvasPrimitives.DrawCenteredText(canvas, clipped, rect.MidX, rect.MidY, fonts.BodyMedium, opt.Selected ? T3Palette.TextPrimary : T3Palette.TextSecondary);
             hitZones.RegisterRect(zoneId, action, rect, opt.Id, index: i);
 
-            x = rect.Right + 12f;
+            x = rect.Right + 14f;
         }
     }
 }

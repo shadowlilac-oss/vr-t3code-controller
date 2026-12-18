@@ -19,16 +19,16 @@ public static class TaskListRowRenderer
         SKColor bg = isHovered ? T3Palette.CardHoverBackground : T3Palette.CardBackground;
         CanvasPrimitives.DrawRoundedSurface(canvas, rowRect, 12f, bg, T3Palette.BorderSubtle, 1.2f);
 
-        float headerMidY = rowRect.Top + 24f;
-        VectorIcons.DrawChecklist(canvas, rowRect.Left + 24f, headerMidY, 9f, T3Palette.TextSecondary);
+        float headerMidY = rowRect.Top + 30f;
+        VectorIcons.DrawChecklist(canvas, rowRect.Left + 26f, headerMidY, 10f, T3Palette.TextSecondary);
 
-        string headerText = TextWrapHelper.Ellipsize(row.Label ?? "Tasks", fonts.BodyMedium, rowRect.Width - 96f);
-        CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, headerText, rowRect.Left + 46f, headerMidY, fonts.BodyMedium, T3Palette.TextPrimary);
-        VectorIcons.DrawChevron(canvas, rowRect.Right - 24f, headerMidY, 5.5f, row.IsExpanded, T3Palette.TextMuted);
+        string headerText = TextWrapHelper.Ellipsize(row.Label ?? "Tasks", fonts.BodyMedium, rowRect.Width - 104f);
+        CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, headerText, rowRect.Left + 48f, headerMidY, fonts.BodyMedium, T3Palette.TextPrimary);
+        VectorIcons.DrawChevron(canvas, rowRect.Right - 26f, headerMidY, 6.5f, row.IsExpanded, T3Palette.TextMuted);
 
         if (row.IsExpanded && row.Tasks is { Count: > 0 })
         {
-            float taskY = rowRect.Top + 52f;
+            float taskY = rowRect.Top + 62f;
             foreach (TaskChecklistItem task in row.Tasks)
             {
                 float cy = taskY + 13f;
@@ -59,7 +59,7 @@ public static class TaskListRowRenderer
             }
         }
 
-        var headerHit = new SKRect(rowRect.Left, rowRect.Top, rowRect.Right, rowRect.Top + 48f);
+        var headerHit = new SKRect(rowRect.Left, rowRect.Top, rowRect.Right, rowRect.Top + 60f);
         SKRect visible = SKRect.Intersect(headerHit, clipViewport);
         if (!visible.IsEmpty && !string.IsNullOrEmpty(row.TargetId))
         {

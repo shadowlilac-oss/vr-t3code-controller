@@ -107,7 +107,7 @@ public static class TimelineMeasurer
         rows.Add(new MeasuredTimelineRow(
             $"turn-hdr-{turn.TurnId}",
             MeasuredRowKind.TurnFoldHeader,
-            Height: 44f,
+            Height: 58f,
             TargetId: turn.TurnId,
             Label: label,
             IsExpanded: expanded,
@@ -135,7 +135,7 @@ public static class TimelineMeasurer
             {
                 bool expanded = expandedEntries.Contains(entry.EntryId);
                 int stepCount = entry.ToolSteps?.Count ?? 0;
-                float h = 48f + (expanded ? (stepCount * 36f) + 10f : 0f);
+                float h = 60f + (expanded ? (stepCount * 36f) + 12f : 0f);
                 rows.Add(new MeasuredTimelineRow(
                     entry.EntryId,
                     MeasuredRowKind.ToolGroup,
@@ -152,7 +152,7 @@ public static class TimelineMeasurer
                 rows.Add(new MeasuredTimelineRow(
                     entry.EntryId,
                     MeasuredRowKind.LiveTool,
-                    Height: 42f,
+                    Height: 44f,
                     Label: entry.Text ?? "Running tool...",
                     IsRunning: true));
                 break;
@@ -164,7 +164,7 @@ public static class TimelineMeasurer
                 int doneCount = entry.Tasks?.Count(t => t.IsCompleted) ?? 0;
                 string label = $"Tasks {doneCount}/{taskCount}" +
                                (string.IsNullOrWhiteSpace(entry.TaskListTitle) ? string.Empty : $" · {entry.TaskListTitle}");
-                float h = 48f + (expanded ? (taskCount * 34f) + 10f : 0f);
+                float h = 60f + (expanded ? (taskCount * 34f) + 12f : 0f);
                 rows.Add(new MeasuredTimelineRow(
                     entry.EntryId,
                     MeasuredRowKind.TaskList,

@@ -92,11 +92,15 @@ public sealed class TimelineDrawerRendererTests
         Assert.Equal(mic.Bounds.MidX, stop.Bounds.MidX);
         Assert.True(stop.Bounds.Top > mic.Bounds.Bottom, "Stop button must sit underneath the STT mic button.");
         Assert.True(settle.Bounds.Right < close.Bounds.Left, "Settle button must sit cleanly beside Close in the header.");
+        Assert.True(settle.Bounds.Height >= 74f && settle.Bounds.Width >= 180f, "Settle button must be VR fingertip sized.");
+        Assert.True(close.Bounds.Height >= 74f && close.Bounds.Width >= 88f, "Close button must be VR fingertip sized.");
 
         foreach (HitZone zone in zones.Zones)
         {
             Assert.True(PanelMetrics.DrawerBounds.Contains(zone.Bounds), $"Zone {zone.ZoneId} out of bounds.");
-            Assert.True(zone.Bounds.Height >= 44f, $"Zone {zone.ZoneId} too short for VR tap.");
+            float minHeight = zone.Action is HitActionKind.ToggleTurnFold or HitActionKind.ToggleEntryExpand ? 56f : 74f;
+            Assert.True(zone.Bounds.Height >= minHeight, $"Zone {zone.ZoneId} too short for VR tap ({zone.Bounds.Height}px < {minHeight}px).");
+            Assert.True(zone.Bounds.Width >= 84f, $"Zone {zone.ZoneId} too narrow for VR tap ({zone.Bounds.Width}px).");
         }
     }
 }

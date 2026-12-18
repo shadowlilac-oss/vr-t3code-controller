@@ -52,7 +52,8 @@ public sealed class TopBarRendererTests
         foreach (HitZone zone in hitZones.Zones)
         {
             Assert.True(PanelMetrics.TopBarBounds.Contains(zone.Bounds), $"Zone {zone.ZoneId} out of TopBar bounds.");
-            Assert.True(zone.Bounds.Height >= 44f, $"Zone {zone.ZoneId} too short for VR tap ({zone.Bounds.Height}px).");
+            Assert.True(zone.Bounds.Height >= 74f, $"Zone {zone.ZoneId} too short for VR tap ({zone.Bounds.Height}px).");
+            Assert.True(zone.Bounds.Width >= 88f, $"Zone {zone.ZoneId} too narrow for VR tap ({zone.Bounds.Width}px).");
         }
     }
 
@@ -75,8 +76,8 @@ public sealed class TopBarRendererTests
         HitZone settleZone = Assert.Single(hitZones.Zones, z => z.Action == HitActionKind.SettleDoneNotification && z.TargetId == "t2");
         HitZone dismissZone = Assert.Single(hitZones.Zones, z => z.Action == HitActionKind.DismissDoneNotification && z.TargetId == "t2");
 
-        Assert.True(settleZone.Bounds.Height >= 44f);
-        Assert.True(dismissZone.Bounds.Height >= 44f);
+        Assert.True(settleZone.Bounds.Height >= 74f && settleZone.Bounds.Width >= 180f);
+        Assert.True(dismissZone.Bounds.Height >= 74f && dismissZone.Bounds.Width >= 90f);
         Assert.True(openZone.Bounds.Right <= settleZone.Bounds.Left);
         Assert.True(settleZone.Bounds.Right <= dismissZone.Bounds.Left);
     }

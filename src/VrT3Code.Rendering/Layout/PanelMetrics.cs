@@ -3,29 +3,29 @@ using SkiaSharp;
 namespace VrT3Code.Rendering.Layout;
 
 /// <summary>
-/// Shared geometric constants for the Top Surface (1536x508: optional top notification bar + 432px base bar)
-/// and Bottom Hinged Drawer (1536x620). Every interactive target is VR-sized.
+/// Shared geometric constants for the Top Surface (1536x552: optional 98px notification bar + 440px base bar)
+/// and Bottom Hinged Drawer (1536x656). Every action button is VR fingertip-sized (>= 74px tall, >= 88px wide).
 /// </summary>
 public static class PanelMetrics
 {
     public const int TopBarWidth = 1536;
-    public const float NotificationBarHeight = 62f;
+    public const float NotificationBarHeight = 98f;
     public const float NotificationBarGap = 14f;
-    public const float BaseBarTop = NotificationBarHeight + NotificationBarGap; // 76px
-    public const int BaseBarHeight = 432;
-    public const int TopBarHeight = (int)BaseBarTop + BaseBarHeight; // 508px
+    public const float BaseBarTop = NotificationBarHeight + NotificationBarGap; // 112px
+    public const int BaseBarHeight = 440;
+    public const int TopBarHeight = (int)BaseBarTop + BaseBarHeight; // 552px
 
     public const int DrawerWidth = 1536;
-    public const int DrawerHeight = 620;
+    public const int DrawerHeight = 656;
 
     public const float OuterRadius = 24f;
     public const float CardRadius = 18f;
-    public const float PillRadius = 12f;
+    public const float PillRadius = 14f;
 
     // Top Base Bar layout (offset below transparent notification strip)
     public const float PlusCenterX = 84f;
     public const float PlusCenterY = BaseBarTop + 152f;
-    public const float PlusRadius = 58f;
+    public const float PlusRadius = 60f;
 
     public const float CardsViewportLeft = 166f;
     public const float CardsViewportRight = 1512f;
@@ -34,21 +34,21 @@ public static class PanelMetrics
     public const float CardHeight = 250f;
     public const float CardGap = 20f;
 
-    public const float UsageSectionTop = BaseBarTop + 304f;
-    public const float UsageRowHeight = 48f;
+    public const float UsageSectionTop = BaseBarTop + 306f;
+    public const float UsageRowHeight = 50f;
 
-    // Bottom Drawer layout
-    public const float DrawerHeaderHeight = 68f;
+    // Bottom Drawer layout (96px header for large VR Settle / Close / Thread / Queue controls)
+    public const float DrawerHeaderHeight = 96f;
     public const float DrawerFeedLeft = 28f;
     public const float DrawerFeedRight = 1316f;
-    public const float DrawerFeedTop = 76f;
-    public const float DrawerFeedBottom = 608f;
+    public const float DrawerFeedTop = 104f;
+    public const float DrawerFeedBottom = 644f;
 
-    // Right Action Rail (half-sized circular STT + same-sized crimson Stop directly underneath)
+    // Right Action Rail (circular STT mic + equal-sized crimson Stop directly underneath)
     public const float RightRailCenterX = 1426f;
-    public const float ActionCircleRadius = 62f;
-    public const float MicButtonCenterY = 238f;
-    public const float StopButtonCenterY = 398f;
+    public const float ActionCircleRadius = 66f;
+    public const float MicButtonCenterY = 266f;
+    public const float StopButtonCenterY = 434f;
 
     public static SKRect TopBarBounds => new(0, 0, TopBarWidth, TopBarHeight);
 
