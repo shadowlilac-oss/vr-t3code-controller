@@ -13,9 +13,16 @@ public static class OverlayStateReducer
     {
         IReadOnlyList<ThreadSummary> ordered = ThreadOrderingPolicy.OrderForWristBar(snapshot.Threads);
         string? selectedThreadId = state.SelectedThreadId;
-        if (selectedThreadId is null || !ordered.Any(t => t.ThreadId == selectedThreadId))
+        bool selectedDisappeared = selectedThreadId is not null && !ordered.Any(t => t.ThreadId == selectedThreadId);
+        if (selectedThreadId is null || selectedDisappeared)
         {
             selectedThreadId = ordered.Count > 0 ? ordered[0].ThreadId : null;
+        }
+
+        bool isDrawerOpen = state.IsDrawerOpen;
+        if (selectedDisappeared && isDrawerOpen && !state.IsNewThreadOpen && snapshot.PendingInputs.Count == 0)
+        {
+            isDrawerOpen = false;
         }
 
         // Clear dismissed flags once a thread leaves Done or a pending request is resolved
@@ -82,6 +89,7 @@ public static class OverlayStateReducer
         return state with
         {
             SelectedThreadId = selectedThreadId,
+            IsDrawerOpen = isDrawerOpen,
             ActiveOverrideIndex = overrideIndex,
             IsPeekingBehindOverride = peeking,
             ActiveQuestionDraft = draft,

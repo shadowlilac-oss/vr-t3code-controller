@@ -28,6 +28,9 @@ public sealed class T3LiveBackend : IT3Backend
     private Task? _connectionLoopTask;
     private string? _subscribedThreadId;
     private string? _threadSubRequestId;
+    private int _shellRefreshState; // 0 = idle, 1 = running, 2 = running + rerun requested
+    private int _threadRefreshState;
+    private string? _pendingThreadRefreshId;
     private Dictionary<string, string> _activeRunIds = new(StringComparer.Ordinal);
     private Dictionary<string, ThreadDetail> _threadDetails = new(StringComparer.Ordinal);
     private BackendSnapshot _snapshot = BackendSnapshot.Empty;
@@ -229,7 +232,8 @@ public sealed class T3LiveBackend : IT3Backend
 
                 UpdateConnectionStatus(true, session.Environment.Label);
 
-                await FetchServerConfigViaRpcAsync(rpc, cancellationToken);
+                using var connCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                await FetchServerConfigViaRpcAsync(rpc, connCts.Token);
                 _ = await rpc.SubscribeAsync(
                     T3CommandBuilder.MethodSubscribeServerConfig,
                     T3CommandBuilder.BuildSubscribeServerConfigPayload(),
@@ -238,24 +242,31 @@ public sealed class T3LiveBackend : IT3Backend
                         ApplyServerConfigChunk(chunk);
                         return ValueTask.CompletedTask;
                     },
-                    cancellationToken);
+                    connCts.Token);
 
                 await rpc.SubscribeAsync(
                     T3CommandBuilder.MethodSubscribeShell,
                     T3CommandBuilder.BuildSubscribeShellPayload(),
-                    async chunk =>
+                    chunk =>
                     {
-                        await HandleShellStreamChunkAsync(chunk, session, cancellationToken);
+                        HandleShellStreamChunk(chunk, session, connCts.Token);
+                        return ValueTask.CompletedTask;
                     },
-                    cancellationToken);
+                    connCts.Token,
+                    onStreamExit: () => disconnectedTcs.TrySetResult());
 
                 if (!string.IsNullOrWhiteSpace(_subscribedThreadId))
                 {
-                    await AttachThreadSubscriptionAsync(rpc, _subscribedThreadId, cancellationToken);
+                    await AttachThreadSubscriptionAsync(rpc, _subscribedThreadId, connCts.Token);
                 }
+
+                Task periodicSync = RunPeriodicShellSyncAsync(session, connCts.Token);
 
                 using CancellationTokenRegistration reg = cancellationToken.Register(() => disconnectedTcs.TrySetCanceled());
                 await disconnectedTcs.Task;
+
+                await connCts.CancelAsync();
+                try { await periodicSync; } catch { }
 
                 _rpcClient = null;
                 await rpc.DisposeAsync();
@@ -320,9 +331,10 @@ public sealed class T3LiveBackend : IT3Backend
         _threadSubRequestId = await rpc.SubscribeAsync(
             T3CommandBuilder.MethodSubscribeThread,
             T3CommandBuilder.BuildSubscribeThreadPayload(threadId),
-            async chunk =>
+            chunk =>
             {
-                await HandleThreadStreamChunkAsync(threadId, chunk, cancellationToken);
+                HandleThreadStreamChunk(threadId, chunk, _lifetimeCts.Token);
+                return ValueTask.CompletedTask;
             },
             cancellationToken);
     }
@@ -432,7 +444,7 @@ public sealed class T3LiveBackend : IT3Backend
         SnapshotChanged?.Invoke(updated);
     }
 
-    private async ValueTask HandleShellStreamChunkAsync(
+    private void HandleShellStreamChunk(
         JsonElement chunk,
         T3AuthSession session,
         CancellationToken cancellationToken)
@@ -463,10 +475,11 @@ public sealed class T3LiveBackend : IT3Backend
         }
 
         // Incremental shell update (thread.updated, thread.patched, thread.removed, project.updated/removed).
-        await FetchInitialShellHttpAsync(session, cancellationToken);
+        // Schedule non-blocking coalesced refresh so Effect RPC Ack is never delayed.
+        ScheduleShellRefresh(session, cancellationToken);
     }
 
-    private async ValueTask HandleThreadStreamChunkAsync(
+    private void HandleThreadStreamChunk(
         string threadId,
         JsonElement chunk,
         CancellationToken cancellationToken)
@@ -484,7 +497,102 @@ public sealed class T3LiveBackend : IT3Backend
             return;
         }
 
-        await FetchBoundedThreadHttpAsync(threadId, cancellationToken);
+        ScheduleThreadRefresh(threadId, cancellationToken);
+    }
+
+    private void ScheduleShellRefresh(T3AuthSession session, CancellationToken cancellationToken)
+    {
+        int prev = Interlocked.CompareExchange(ref _shellRefreshState, 1, 0);
+        if (prev != 0)
+        {
+            Interlocked.Exchange(ref _shellRefreshState, 2);
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    await FetchInitialShellHttpAsync(session, cancellationToken);
+                    if (Interlocked.CompareExchange(ref _shellRefreshState, 0, 1) == 1)
+                    {
+                        break;
+                    }
+
+                    // Coalesce rapid bursts before running the final trailing sync.
+                    Interlocked.Exchange(ref _shellRefreshState, 1);
+                    await Task.Delay(100, cancellationToken);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Connection closed or disposed.
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _shellRefreshState, 0);
+            }
+        }, CancellationToken.None);
+    }
+
+    private void ScheduleThreadRefresh(string threadId, CancellationToken cancellationToken)
+    {
+        Volatile.Write(ref _pendingThreadRefreshId, threadId);
+        int prev = Interlocked.CompareExchange(ref _threadRefreshState, 1, 0);
+        if (prev != 0)
+        {
+            Interlocked.Exchange(ref _threadRefreshState, 2);
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    string? targetId = Volatile.Read(ref _pendingThreadRefreshId);
+                    if (!string.IsNullOrWhiteSpace(targetId))
+                    {
+                        await FetchBoundedThreadHttpAsync(targetId, cancellationToken);
+                    }
+
+                    if (Interlocked.CompareExchange(ref _threadRefreshState, 0, 1) == 1)
+                    {
+                        break;
+                    }
+
+                    Interlocked.Exchange(ref _threadRefreshState, 1);
+                    await Task.Delay(140, cancellationToken);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Connection closed or disposed.
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _threadRefreshState, 0);
+            }
+        }, CancellationToken.None);
+    }
+
+    private async Task RunPeriodicShellSyncAsync(T3AuthSession session, CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                ScheduleShellRefresh(session, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal connection teardown.
+        }
     }
 
     private void ApplyShellJson(JsonElement element, string envId, string envLabel)

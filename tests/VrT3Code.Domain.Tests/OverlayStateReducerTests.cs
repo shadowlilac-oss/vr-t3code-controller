@@ -157,4 +157,34 @@ public sealed class OverlayStateReducerTests
         ui = OverlayStateReducer.ReconcileWithSnapshot(ui, snap4);
         Assert.Equal(3, ui.Notifications.Count);
     }
+
+    [Fact]
+    public void ExternalThreadSettlementClosesOpenDrawerAndRemovesDoneNotification()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var thrA = new ThreadSummary(
+            "thr-a", "e1", "dev-box", "p1", "api-server", "AS", "#8b5cf6", "Refactor cache",
+            ProviderKind.Codex, "gpt-5-codex", ThreadActivityStatus.Working, now, now, 0, false);
+        var thrB = new ThreadSummary(
+            "thr-b", "e1", "dev-box", "p1", "api-server", "AS", "#8b5cf6", "Update schema",
+            ProviderKind.ClaudeAgent, "claude-4", ThreadActivityStatus.Working, now, now, 0, false);
+
+        BackendSnapshot snapWorking = BackendSnapshot.Empty with { IsConnected = true, Threads = new[] { thrA, thrB } };
+        OverlayUiState ui = OverlayStateReducer.ReconcileWithSnapshot(OverlayUiState.Initial with { IsDrawerOpen = false }, snapWorking);
+        ui = OverlayStateReducer.SelectThread(ui, "thr-a", hasPendingInputs: false);
+        Assert.True(ui.IsDrawerOpen);
+
+        // thr-a finishes -> emits Done notification
+        BackendSnapshot snapDone = snapWorking with { Threads = new[] { thrA with { Status = ThreadActivityStatus.Done }, thrB } };
+        ui = OverlayStateReducer.ReconcileWithSnapshot(ui, snapDone);
+        Assert.Single(ui.Notifications);
+
+        // User settles thr-a in the normal T3 Code app -> thr-a leaves active snapshot
+        BackendSnapshot snapAfterExternalSettle = snapWorking with { Threads = new[] { thrB } };
+        ui = OverlayStateReducer.ReconcileWithSnapshot(ui, snapAfterExternalSettle);
+
+        Assert.False(ui.IsDrawerOpen);
+        Assert.Empty(ui.Notifications);
+        Assert.Equal("thr-b", ui.SelectedThreadId);
+    }
 }

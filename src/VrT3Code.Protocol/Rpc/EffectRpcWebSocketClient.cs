@@ -16,6 +16,7 @@ public sealed class EffectRpcWebSocketClient : IAsyncDisposable
     private readonly SemaphoreSlim _sendLock = new(1, 1);
     private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> _pendingCalls = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Func<JsonElement, ValueTask>> _streamHandlers = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Action> _streamExitCallbacks = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _lifetimeCts = new();
 
     private long _requestCounter;
@@ -70,10 +71,15 @@ public sealed class EffectRpcWebSocketClient : IAsyncDisposable
         string methodTag,
         JsonNode? payload,
         Func<JsonElement, ValueTask> onChunk,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action? onStreamExit = null)
     {
         string requestId = NextRequestId();
         _streamHandlers[requestId] = onChunk;
+        if (onStreamExit is not null)
+        {
+            _streamExitCallbacks[requestId] = onStreamExit;
+        }
 
         try
         {
@@ -83,6 +89,7 @@ public sealed class EffectRpcWebSocketClient : IAsyncDisposable
         catch
         {
             _streamHandlers.TryRemove(requestId, out _);
+            _streamExitCallbacks.TryRemove(requestId, out _);
             throw;
         }
     }
@@ -90,6 +97,7 @@ public sealed class EffectRpcWebSocketClient : IAsyncDisposable
     public async Task UnsubscribeAsync(string requestId, CancellationToken cancellationToken)
     {
         _streamHandlers.TryRemove(requestId, out _);
+        _streamExitCallbacks.TryRemove(requestId, out _);
         if (IsConnected)
         {
             await SendTextAsync(EffectRpcFrameCodec.EncodeInterrupt(requestId), cancellationToken);
@@ -230,6 +238,11 @@ public sealed class EffectRpcWebSocketClient : IAsyncDisposable
         if (frame.Kind == EffectRpcServerFrameKind.Exit)
         {
             _streamHandlers.TryRemove(frame.RequestId, out _);
+            if (_streamExitCallbacks.TryRemove(frame.RequestId, out Action? onExit))
+            {
+                onExit();
+            }
+
             if (_pendingCalls.TryRemove(frame.RequestId, out TaskCompletionSource<JsonElement>? tcs))
             {
                 if (frame.IsSuccessExit)
@@ -278,5 +291,6 @@ public sealed class EffectRpcWebSocketClient : IAsyncDisposable
         }
 
         _streamHandlers.Clear();
+        _streamExitCallbacks.Clear();
     }
 }
