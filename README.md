@@ -1,20 +1,26 @@
 # vr-t3code-controller
 
-`VrT3CodeController` is a SteamVR wrist overlay for [T3 Code](https://github.com/pingdotgg/t3code). Look at your wrist in VR to monitor threads, answer prompts, stop runs, or dictate messages.
+Control [T3 Code](https://github.com/pingdotgg/t3code) from your wrist in SteamVR.
 
-![SteamVR wrist overlay showing active threads and the live thread drawer](docs/preview.png)
+| Thread overview | Approval prompt |
+| --- | --- |
+| ![Wrist overlay showing active threads and the live thread drawer](docs/preview.png) | ![Approval prompt open in the wrist overlay drawer](docs/preview-override.png) |
 
-The app gets thread data and voice transcription from your T3 Code server. You need no provider API keys and no local speech model.
+## Features
 
-## What it does
+- See your threads, their status, and your usage limits at a glance.
+- Open a thread to read replies, stop a run, or reply by voice.
+- Answer approvals and agent questions without leaving VR.
+- Start new threads by voice.
+- Mute your VRChat microphone automatically while you dictate.
 
-- **Wrist bar.** The top panel shows your threads, status timers, and usage limits when you look at your wrist.
-- **Thread drawer.** Tap a thread to read replies, stop the turn, or dictate a message.
-- **Input prompts.** Approvals and agent questions open in the drawer in arrival order.
-- **New threads.** Tap `+` to start a thread by voice.
-- **VRChat mute.** The app mutes your VRChat microphone over OSC while you record.
+## Requirements
 
-![Approval prompt overriding the wrist overlay drawer in SteamVR](docs/preview-override.png)
+- Windows x64
+- SteamVR
+- A running T3 Code server
+
+Thread data and voice transcription come from your T3 Code server. You need no provider API keys and no local speech model.
 
 ## Getting started
 
