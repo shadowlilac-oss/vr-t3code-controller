@@ -52,6 +52,17 @@ public sealed class OpenVrOverlayPanel : IDisposable
         overlay.SetOverlayTransformTrackedDeviceRelative(_handle, deviceIndex, ref mat);
     }
 
+    public void SetWidthInMeters(float widthMeters)
+    {
+        CVROverlay? overlay = Valve.VR.OpenVR.Overlay;
+        if (overlay is null || _handle == 0)
+        {
+            return;
+        }
+
+        overlay.SetOverlayWidthInMeters(_handle, Math.Max(0.001f, widthMeters));
+    }
+
     public void SetAbsoluteTransform(RigidPose worldPose)
     {
         CVROverlay? overlay = Valve.VR.OpenVR.Overlay;

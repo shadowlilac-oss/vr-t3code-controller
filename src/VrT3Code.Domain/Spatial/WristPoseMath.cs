@@ -92,4 +92,59 @@ public static class WristPoseMath
 
         return u >= 0f && u <= 1f && v >= 0f && v <= 1f;
     }
+
+    /// <summary>
+    /// Intersects a 3D controller ray with the front face of a wrist overlay panel.
+    /// Returns true only when the ray hits within [0.01m, maxDistanceMeters] and inside the panel bounds.
+    /// </summary>
+    public static bool TryIntersectRayWithPanel(
+        Vector3 rayOriginWorld,
+        Vector3 rayDirectionWorld,
+        RigidPose panelWorldPose,
+        float panelWidthMeters,
+        float panelHeightMeters,
+        float maxDistanceMeters,
+        out Vector2 normalizedUv,
+        out Vector3 hitWorldPosition,
+        out float hitDistanceMeters)
+    {
+        normalizedUv = Vector2.Zero;
+        hitWorldPosition = Vector3.Zero;
+        hitDistanceMeters = 0f;
+
+        if (rayDirectionWorld.LengthSquared() < 1e-6f)
+        {
+            return false;
+        }
+
+        Vector3 dir = Vector3.Normalize(rayDirectionWorld);
+        Quaternion invRot = Quaternion.Inverse(panelWorldPose.Rotation);
+        Vector3 localOrigin = Vector3.Transform(rayOriginWorld - panelWorldPose.Position, invRot);
+        Vector3 localDir = Vector3.Transform(dir, invRot);
+
+        // Must approach the front face (+Z side) heading toward z = 0
+        if (localOrigin.Z < -0.02f || localDir.Z >= -0.05f)
+        {
+            return false;
+        }
+
+        float t = -localOrigin.Z / localDir.Z;
+        if (t < 0.01f || t > maxDistanceMeters)
+        {
+            return false;
+        }
+
+        Vector3 localHit = localOrigin + (localDir * t);
+        float u = (localHit.X / panelWidthMeters) + 0.5f;
+        float v = 0.5f - (localHit.Y / panelHeightMeters);
+        if (u < 0f || u > 1f || v < 0f || v > 1f)
+        {
+            return false;
+        }
+
+        normalizedUv = new Vector2(u, v);
+        hitWorldPosition = rayOriginWorld + (dir * t);
+        hitDistanceMeters = t;
+        return true;
+    }
 }

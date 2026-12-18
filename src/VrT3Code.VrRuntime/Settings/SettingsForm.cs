@@ -32,6 +32,8 @@ public sealed class SettingsForm : Form
     private readonly TextBox _oscSendPortBox;
     private readonly TextBox _oscListenPortBox;
     private readonly ComboBox _handCombo;
+    private readonly TrackBar _opacitySlider;
+    private readonly Label _opacityValueLabel;
     private readonly Label _feedbackLabel;
 
     private IReadOnlyList<AudioInputDeviceInfo> _mics = Array.Empty<AudioInputDeviceInfo>();
@@ -57,7 +59,7 @@ public sealed class SettingsForm : Form
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(560, 610);
+        ClientSize = new Size(560, 672);
         Font = new Font("Segoe UI", 9.5f);
 
         HandleCreated += (_, _) => DarkThemeHelper.EnableDarkTitleBar(this);
@@ -109,7 +111,7 @@ public sealed class SettingsForm : Form
         Controls.Add(voiceCard);
 
         // 3. VR & VRChat section
-        Panel vrCard = DarkThemeHelper.CreateSectionCard("VR overlay and VRChat OSC", 528, 162, 16, 374);
+        Panel vrCard = DarkThemeHelper.CreateSectionCard("VR overlay and VRChat OSC", 528, 222, 16, 374);
 
         vrCard.Controls.Add(DarkThemeHelper.CreateFieldLabel("VRChat microphone mute", 14, 40));
         _vrcMuteCombo = DarkThemeHelper.CreateComboBox(14, 60, 240);
@@ -131,16 +133,45 @@ public sealed class SettingsForm : Form
         autoLaunchBtn.Click += (_, _) => HandleRegisterSteamVr();
         vrCard.Controls.Add(autoLaunchBtn);
 
-        vrCard.Controls.Add(DarkThemeHelper.CreateFieldLabel("OSC host", 14, 98));
-        _oscHostBox = DarkThemeHelper.CreateTextBox(14, 118, 180);
+        vrCard.Controls.Add(DarkThemeHelper.CreateFieldLabel("Overlay opacity", 14, 98));
+        _opacityValueLabel = new Label
+        {
+            Text = "95%",
+            Location = new Point(462, 98),
+            Size = new Size(50, 20),
+            TextAlign = ContentAlignment.MiddleRight,
+            ForeColor = DarkThemeHelper.TextPrimary,
+            Font = new Font("Segoe UI Semibold", 9.2f),
+        };
+        vrCard.Controls.Add(_opacityValueLabel);
+
+        _opacitySlider = new TrackBar
+        {
+            Location = new Point(10, 116),
+            Size = new Size(506, 36),
+            Minimum = 25,
+            Maximum = 100,
+            TickFrequency = 5,
+            SmallChange = 5,
+            LargeChange = 10,
+            Value = 95,
+            BackColor = DarkThemeHelper.CardBg,
+            TickStyle = TickStyle.None,
+            AutoSize = false,
+        };
+        _opacitySlider.ValueChanged += (_, _) => _opacityValueLabel.Text = $"{_opacitySlider.Value}%";
+        vrCard.Controls.Add(_opacitySlider);
+
+        vrCard.Controls.Add(DarkThemeHelper.CreateFieldLabel("OSC host", 14, 156));
+        _oscHostBox = DarkThemeHelper.CreateTextBox(14, 176, 180);
         vrCard.Controls.Add(_oscHostBox);
 
-        vrCard.Controls.Add(DarkThemeHelper.CreateFieldLabel("Send port", 206, 98));
-        _oscSendPortBox = DarkThemeHelper.CreateTextBox(206, 118, 90);
+        vrCard.Controls.Add(DarkThemeHelper.CreateFieldLabel("Send port", 206, 156));
+        _oscSendPortBox = DarkThemeHelper.CreateTextBox(206, 176, 90);
         vrCard.Controls.Add(_oscSendPortBox);
 
-        vrCard.Controls.Add(DarkThemeHelper.CreateFieldLabel("Listen port", 308, 98));
-        _oscListenPortBox = DarkThemeHelper.CreateTextBox(308, 118, 90);
+        vrCard.Controls.Add(DarkThemeHelper.CreateFieldLabel("Listen port", 308, 156));
+        _oscListenPortBox = DarkThemeHelper.CreateTextBox(308, 176, 90);
         vrCard.Controls.Add(_oscListenPortBox);
         Controls.Add(vrCard);
 
@@ -148,22 +179,22 @@ public sealed class SettingsForm : Form
         _feedbackLabel = new Label
         {
             Text = string.Empty,
-            Location = new Point(16, 542),
+            Location = new Point(16, 604),
             Size = new Size(528, 20),
             ForeColor = DarkThemeHelper.AccentGreen,
             Font = new Font("Segoe UI", 8.8f),
         };
         Controls.Add(_feedbackLabel);
 
-        Button previewBtn = DarkThemeHelper.CreateButton("Desktop preview", 16, 566, 152, 34);
+        Button previewBtn = DarkThemeHelper.CreateButton("Desktop preview", 16, 628, 152, 34);
         previewBtn.Click += (_, _) => _onOpenPreview();
         Controls.Add(previewBtn);
 
-        Button trayBtn = DarkThemeHelper.CreateButton("Hide to tray", 276, 566, 124, 34);
+        Button trayBtn = DarkThemeHelper.CreateButton("Hide to tray", 276, 628, 124, 34);
         trayBtn.Click += (_, _) => Hide();
         Controls.Add(trayBtn);
 
-        Button saveBtn = DarkThemeHelper.CreateButton("Save and apply", 408, 566, 136, 34, primary: true);
+        Button saveBtn = DarkThemeHelper.CreateButton("Save and apply", 408, 628, 136, 34, primary: true);
         saveBtn.Click += (_, _) => HandleSave();
         Controls.Add(saveBtn);
 
@@ -240,6 +271,9 @@ public sealed class SettingsForm : Form
         };
 
         _handCombo.SelectedIndex = snap.WristHand == WristHand.Right ? 1 : 0;
+        int opacityPct = Math.Clamp((int)MathF.Round(snap.Opacity * 100f), 25, 100);
+        _opacitySlider.Value = opacityPct;
+        _opacityValueLabel.Text = $"{opacityPct}%";
         _oscHostBox.Text = snap.VrcOscHost;
         _oscSendPortBox.Text = snap.VrcOscSendPort.ToString();
         _oscListenPortBox.Text = snap.VrcOscListenPort.ToString();
@@ -349,7 +383,8 @@ public sealed class SettingsForm : Form
             VrcOscHost: string.IsNullOrWhiteSpace(_oscHostBox.Text) ? "127.0.0.1" : _oscHostBox.Text.Trim(),
             VrcOscSendPort: sendPort,
             VrcOscListenPort: listenPort,
-            WristHand: _handCombo.SelectedIndex == 1 ? WristHand.Right : WristHand.Left);
+            WristHand: _handCombo.SelectedIndex == 1 ? WristHand.Right : WristHand.Left,
+            Opacity: _opacitySlider.Value / 100f);
 
         _onSaveAndApply(update);
         _feedbackLabel.ForeColor = DarkThemeHelper.AccentGreen;

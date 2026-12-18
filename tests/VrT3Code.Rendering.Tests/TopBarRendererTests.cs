@@ -118,4 +118,26 @@ public sealed class TopBarRendererTests
             Assert.True(drewVisiblePixel, $"Provider logo {provider} rendered no visible pixels.");
         }
     }
+
+    [Fact]
+    public void PointerCursorRendererDrawsReticleOnlyWhenVisible()
+    {
+        using var bmpHidden = new SKBitmap(64, 64);
+        using (var cHidden = new SKCanvas(bmpHidden))
+        {
+            cHidden.Clear(SKColors.Transparent);
+            PointerCursorRenderer.Draw(cHidden, PointerCursorState.Hidden);
+        }
+
+        Assert.Equal(0, bmpHidden.GetPixel(32, 32).Alpha);
+
+        using var bmpVisible = new SKBitmap(64, 64);
+        using (var cVisible = new SKCanvas(bmpVisible))
+        {
+            cVisible.Clear(SKColors.Transparent);
+            PointerCursorRenderer.Draw(cVisible, new PointerCursorState(true, 32f, 32f, IsPressed: false));
+        }
+
+        Assert.Equal(255, bmpVisible.GetPixel(32, 32).Alpha);
+    }
 }

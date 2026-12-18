@@ -16,8 +16,12 @@ public sealed class WristOverlayConfig
 
     public float HideDotThreshold { get; set; } = 0.44f;
 
+    public float Opacity { get; set; } = 0.95f;
+
     public WristHand ResolveHand() =>
         Hand.Equals("right", StringComparison.OrdinalIgnoreCase) ? WristHand.Right : WristHand.Left;
+
+    public float ResolveOpacity() => Math.Clamp(Opacity, 0.25f, 1.0f);
 }
 
 public sealed class VoiceOverlayConfig

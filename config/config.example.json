@@ -11,7 +11,8 @@
     "widthMeters": 0.28,
     "curvature": 0.18,
     "showDotThreshold": 0.62,
-    "hideDotThreshold": 0.44
+    "hideDotThreshold": 0.44,
+    "opacity": 0.95
   },
   "voice": {
     "microphoneDeviceId": "",

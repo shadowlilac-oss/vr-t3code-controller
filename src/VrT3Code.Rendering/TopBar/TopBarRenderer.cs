@@ -24,7 +24,8 @@ public sealed class TopBarRenderer
         long nowMs,
         T3Fonts fonts,
         HitZoneRegistry hitZones,
-        IReadOnlyList<AnimatedThreadCardSlot>? animatedSlots = null)
+        IReadOnlyList<AnimatedThreadCardSlot>? animatedSlots = null,
+        PointerCursorState? pointerCursor = null)
     {
         hitZones.Clear();
         canvas.Clear(SKColors.Transparent);
@@ -65,6 +66,11 @@ public sealed class TopBarRenderer
             now,
             fonts,
             hitZones);
+
+        if (pointerCursor.HasValue)
+        {
+            PointerCursorRenderer.Draw(canvas, pointerCursor.Value);
+        }
 
         return contentWidth;
     }

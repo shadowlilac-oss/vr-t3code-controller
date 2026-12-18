@@ -21,7 +21,8 @@ public sealed class DrawerRenderer
         DateTimeOffset now,
         long nowMs,
         T3Fonts fonts,
-        HitZoneRegistry hitZones)
+        HitZoneRegistry hitZones,
+        PointerCursorState? pointerCursor = null)
     {
         hitZones.Clear();
         canvas.Clear(SKColors.Transparent);
@@ -44,6 +45,7 @@ public sealed class DrawerRenderer
         SKRect outer = new(1f, 1f, PanelMetrics.DrawerWidth - 1f, PanelMetrics.DrawerHeight - 1f);
         CanvasPrimitives.DrawRoundedSurface(canvas, outer, PanelMetrics.OuterRadius, T3Palette.PanelBackground, outerBorder, 1.8f);
 
+        float resultHeight;
         switch (mode)
         {
             case DrawerMode.PendingOverride when snapshot.PendingInputs.Count > 0:
@@ -69,15 +71,17 @@ public sealed class DrawerRenderer
                         hitZones);
                 }
 
-                return PanelMetrics.DrawerHeight;
+                resultHeight = PanelMetrics.DrawerHeight;
+                break;
             }
 
             case DrawerMode.NewThread:
                 NewThreadDrawerRenderer.Draw(canvas, snapshot, uiState, hoveredZoneId, fonts, hitZones);
-                return PanelMetrics.DrawerHeight;
+                resultHeight = PanelMetrics.DrawerHeight;
+                break;
 
             default:
-                return ThreadDrawerRenderer.Draw(
+                resultHeight = ThreadDrawerRenderer.Draw(
                     canvas,
                     snapshot,
                     uiState,
@@ -88,6 +92,14 @@ public sealed class DrawerRenderer
                     nowMs,
                     fonts,
                     hitZones);
+                break;
         }
+
+        if (pointerCursor.HasValue)
+        {
+            PointerCursorRenderer.Draw(canvas, pointerCursor.Value);
+        }
+
+        return resultHeight;
     }
 }

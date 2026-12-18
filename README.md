@@ -29,7 +29,7 @@ The app opens a desktop settings window and stays in the Windows system tray. Pi
 - Pick your microphone device.
 - Choose which T3 Code speech provider transcribes your voice.
 - Choose how VRChat microphone muting behaves over OSC.
-- Pick your left or right wrist, enable SteamVR auto-launch, or open a desktop preview window.
+- Pick your left or right wrist, set overlay opacity, enable SteamVR auto-launch, or open a desktop preview window.
 
 All thread data and voice transcription come from your T3 Code server. You need no separate speech model.
 

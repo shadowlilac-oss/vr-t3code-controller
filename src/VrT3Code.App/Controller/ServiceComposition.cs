@@ -105,7 +105,8 @@ public static class ServiceComposition
                 WidthMeters: config.Wrist.WidthMeters,
                 Curvature: config.Wrist.Curvature,
                 ShowDotThreshold: config.Wrist.ShowDotThreshold,
-                HideDotThreshold: config.Wrist.HideDotThreshold));
+                HideDotThreshold: config.Wrist.HideDotThreshold,
+                Opacity: config.Wrist.ResolveOpacity()));
         }
 
         if (preference == OverlayHostPreference.AutoSteamVrOrStandby)

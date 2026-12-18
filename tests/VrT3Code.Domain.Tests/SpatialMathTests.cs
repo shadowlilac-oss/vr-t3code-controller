@@ -95,4 +95,51 @@ public sealed class SpatialMathTests
         Assert.Equal(828f, settledSlot.VisualX);
         Assert.False(animator.HasActiveMotion(finalSlots));
     }
+
+    [Fact]
+    public void ControllerRayIntersectsPanelFrontFaceAndTriggerStateMachineSeparatesClickFromDrag()
+    {
+        var panelPose = new RigidPose(new Vector3(0f, 0f, 0f), Quaternion.Identity);
+
+        // Ray straight into panel center from 0.30m in front (+Z heading -Z)
+        bool hit = WristPoseMath.TryIntersectRayWithPanel(
+            new Vector3(0f, 0f, 0.30f),
+            new Vector3(0f, 0f, -1f),
+            panelPose,
+            panelWidthMeters: 0.28f,
+            panelHeightMeters: 0.14f,
+            maxDistanceMeters: 0.85f,
+            out Vector2 uv,
+            out Vector3 hitWorld,
+            out float dist);
+
+        Assert.True(hit);
+        Assert.InRange(uv.X, 0.49f, 0.51f);
+        Assert.InRange(uv.Y, 0.49f, 0.51f);
+        Assert.InRange(dist, 0.29f, 0.31f);
+        Assert.InRange(hitWorld.Z, -0.001f, 0.001f);
+
+        // Ray pointing away from panel must miss
+        Assert.False(WristPoseMath.TryIntersectRayWithPanel(
+            new Vector3(0f, 0f, 0.30f),
+            new Vector3(0f, 0f, 1f),
+            panelPose,
+            0.28f,
+            0.14f,
+            0.85f,
+            out _,
+            out _,
+            out _));
+
+        // Ray trigger click vs drag
+        var rayMath = new RayPointerMath();
+        Assert.Equal(PokeEventKind.Hover, rayMath.Update(true, new Vector2(0.5f, 0.5f), 0.1f).Kind);
+        Assert.Equal(PokeEventKind.PressDown, rayMath.Update(true, new Vector2(0.5f, 0.5f), 0.7f).Kind);
+        Assert.Equal(PokeEventKind.ClickRelease, rayMath.Update(true, new Vector2(0.502f, 0.502f), 0.2f).Kind);
+
+        rayMath.Update(true, new Vector2(0.5f, 0.5f), 0.7f);
+        Assert.Equal(PokeEventKind.DragMove, rayMath.Update(true, new Vector2(0.5f, 0.62f), 0.7f).Kind);
+        Assert.Equal(PokeEventKind.DragRelease, rayMath.Update(true, new Vector2(0.5f, 0.62f), 0.1f).Kind);
+        Assert.Equal(PokeEventKind.HoverExit, rayMath.Update(false, Vector2.Zero, 0f).Kind);
+    }
 }

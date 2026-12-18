@@ -38,6 +38,8 @@ public sealed class OverlayApplicationLoop : IAsyncDisposable
     private OverlayUiState _uiState;
     private string? _hoveredTopZoneId;
     private string? _hoveredDrawerZoneId;
+    private PointerCursorState _topPointerCursor = PointerCursorState.Hidden;
+    private PointerCursorState _drawerPointerCursor = PointerCursorState.Hidden;
     private string? _subscribedThreadId;
 
     public OverlayApplicationLoop(
@@ -135,7 +137,8 @@ public sealed class OverlayApplicationLoop : IAsyncDisposable
             nowMs,
             _fonts,
             _topHitZones,
-            animatedSlots);
+            animatedSlots,
+            _topPointerCursor);
         _topCardsScroll.UpdateBounds(topContentWidth, PanelMetrics.CardsViewport.Width, autoAnchorBottom: false);
         sink.SubmitTopBar(_topSurface.GetView(), alpha: 1f);
 
@@ -153,7 +156,8 @@ public sealed class OverlayApplicationLoop : IAsyncDisposable
                 now,
                 nowMs,
                 _fonts,
-                _drawerHitZones);
+                _drawerHitZones,
+                _drawerPointerCursor);
 
             if (drawerMode == DrawerMode.Thread)
             {
@@ -172,6 +176,10 @@ public sealed class OverlayApplicationLoop : IAsyncDisposable
     {
         if (input.Surface == OverlayPanelSurface.TopBar)
         {
+            _topPointerCursor = input.Kind == PointerActionKind.Leave || !input.ShowReticle
+                ? PointerCursorState.Hidden
+                : new PointerCursorState(true, input.X, input.Y, input.IsPressed);
+
             switch (input.Kind)
             {
                 case PointerActionKind.Leave:
@@ -179,6 +187,7 @@ public sealed class OverlayApplicationLoop : IAsyncDisposable
                     return uiState;
 
                 case PointerActionKind.Move:
+                case PointerActionKind.PressDown:
                     _hoveredTopZoneId = _topHitZones.HitTest(input.X, input.Y)?.ZoneId;
                     return uiState;
 
@@ -204,6 +213,10 @@ public sealed class OverlayApplicationLoop : IAsyncDisposable
             return uiState;
         }
 
+        _drawerPointerCursor = input.Kind == PointerActionKind.Leave || !input.ShowReticle
+            ? PointerCursorState.Hidden
+            : new PointerCursorState(true, input.X, input.Y, input.IsPressed);
+
         switch (input.Kind)
         {
             case PointerActionKind.Leave:
@@ -211,6 +224,7 @@ public sealed class OverlayApplicationLoop : IAsyncDisposable
                 return uiState;
 
             case PointerActionKind.Move:
+            case PointerActionKind.PressDown:
                 _hoveredDrawerZoneId = _drawerHitZones.HitTest(input.X, input.Y)?.ZoneId;
                 return uiState;
 

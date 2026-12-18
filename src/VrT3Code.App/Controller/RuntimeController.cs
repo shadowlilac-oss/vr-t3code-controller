@@ -207,6 +207,7 @@ public sealed class RuntimeController : IDisposable
             WristHand: cfg.Wrist.ResolveHand(),
             WidthMeters: cfg.Wrist.WidthMeters,
             Curvature: cfg.Wrist.Curvature,
+            Opacity: cfg.Wrist.ResolveOpacity(),
             IsSteamVrActive: string.Equals(hostMode, "SteamVR OpenVR Overlay", StringComparison.Ordinal));
     }
 
@@ -228,6 +229,7 @@ public sealed class RuntimeController : IDisposable
             _config.Voice.VrcOscSendPort = update.VrcOscSendPort;
             _config.Voice.VrcOscListenPort = update.VrcOscListenPort;
             _config.Wrist.Hand = update.WristHand == Domain.Spatial.WristHand.Right ? "right" : "left";
+            _config.Wrist.Opacity = Math.Clamp(update.Opacity, 0.25f, 1.0f);
 
             AppConfigLoader.Save(_config, _explicitConfigPath);
             _sessionCts?.Cancel();

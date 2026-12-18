@@ -23,7 +23,9 @@ public readonly record struct PanelPointerInput(
     float X,
     float Y,
     float DeltaX,
-    float DeltaY);
+    float DeltaY,
+    bool ShowReticle = false,
+    bool IsPressed = false);
 
 public sealed record FrameBufferView(
     int Width,

@@ -22,6 +22,7 @@ public sealed record SettingsSnapshot(
     WristHand WristHand,
     float WidthMeters,
     float Curvature,
+    float Opacity,
     bool IsSteamVrActive);
 
 public sealed record SettingsUpdateRequest(
@@ -36,4 +37,5 @@ public sealed record SettingsUpdateRequest(
     string VrcOscHost,
     int VrcOscSendPort,
     int VrcOscListenPort,
-    WristHand WristHand);
+    WristHand WristHand,
+    float Opacity);
