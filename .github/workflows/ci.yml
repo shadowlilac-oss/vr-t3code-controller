@@ -37,6 +37,8 @@ jobs:
       - name: Publish self-contained win-x64 application
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
           dotnet publish src/VrT3Code.App/VrT3Code.App.csproj `
             -c Release `
             -r win-x64 `
@@ -52,6 +54,8 @@ jobs:
       - name: Build Windows Setup installer
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
           $cmd = Get-Command iscc -ErrorAction SilentlyContinue
           $iscc = if ($cmd) { $cmd.Source } else { $null }
           if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {

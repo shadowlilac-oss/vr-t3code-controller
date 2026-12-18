@@ -85,7 +85,7 @@ public static class ToolGroupAccumulator
         return false;
     }
 
-    private static string JoinNatural(IReadOnlyList<string> parts)
+    private static string JoinNatural(List<string> parts)
     {
         return parts.Count switch
         {

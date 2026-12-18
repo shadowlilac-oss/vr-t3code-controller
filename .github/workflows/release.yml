@@ -56,16 +56,20 @@ jobs:
             -ExplicitTag "${{ inputs.tag }}" `
             -BumpOverride "${{ inputs.bump || 'auto' }}"
 
-      - name: Restore, build, and test
-        shell: pwsh
-        run: |
-          dotnet restore VrT3CodeController.sln
-          dotnet build VrT3CodeController.sln -c Release --no-restore -p:Version=${{ steps.meta.outputs.version }}
-          dotnet test VrT3CodeController.sln -c Release --no-build
+      - name: Restore dependencies
+        run: dotnet restore VrT3CodeController.sln
+
+      - name: Build (Release, warnings as errors)
+        run: dotnet build VrT3CodeController.sln -c Release --no-restore -p:Version=${{ steps.meta.outputs.version }}
+
+      - name: Run unit, rendering, and architecture tests
+        run: dotnet test VrT3CodeController.sln -c Release --no-build
 
       - name: Publish self-contained win-x64 bundle and installer
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $true
           $tag = "${{ steps.meta.outputs.tag }}"
           $ver = "${{ steps.meta.outputs.version }}"
           $outDir = "artifacts/release/win-x64"
