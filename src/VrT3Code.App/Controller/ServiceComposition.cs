@@ -27,7 +27,8 @@ public static class ServiceComposition
 {
     public static OverlayApplicationLoop CreateApplication(
         AppConfig config,
-        OverlayHostPreference hostPreference = OverlayHostPreference.AutoSteamVrOrDesktop)
+        OverlayHostPreference hostPreference = OverlayHostPreference.AutoSteamVrOrDesktop,
+        Action<string>? onAccessTokenExchanged = null)
     {
         IT3Backend backend;
         IVoiceInputClient voiceClient;
@@ -46,6 +47,11 @@ public static class ServiceComposition
                 config.PairingToken);
 
             var authClient = new T3AuthClient(connConfig);
+            if (onAccessTokenExchanged is not null)
+            {
+                authClient.AccessTokenExchanged += onAccessTokenExchanged;
+            }
+
             var httpVoice = new T3CloudVoiceFallbackClient(authClient);
             backend = new T3LiveBackend(authClient, httpVoice);
             voiceClient = new T3VoiceStreamClient(authClient, httpVoice);

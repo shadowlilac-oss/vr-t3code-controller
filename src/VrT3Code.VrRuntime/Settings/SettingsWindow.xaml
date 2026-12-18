@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="VR Wrist Controller"
-        Width="552"
+        Width="576"
         SizeToContent="Height"
         ResizeMode="CanMinimize"
         WindowStyle="SingleBorderWindow"
@@ -145,13 +145,13 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="Pairing or access token" Style="{StaticResource FieldLabel}" />
+                        <TextBlock Text="Pairing link or code" Style="{StaticResource FieldLabel}" />
                         <Grid>
                             <PasswordBox x:Name="TokenBox"
                                          Style="{StaticResource ModernPasswordBox}"
                                          PasswordChanged="OnTokenPasswordChanged" />
                             <TextBlock x:Name="TokenPlaceholder"
-                                       Text="Optional for local T3 Code"
+                                       Text="Paste link or code from T3 Code"
                                        Foreground="{StaticResource FgMuted}"
                                        FontSize="12"
                                        Margin="11,0"
@@ -160,6 +160,12 @@
                         </Grid>
                     </StackPanel>
                 </Grid>
+
+                <TextBlock Text="In T3 Code: Settings › Sharing &amp; access › Create link (Standard), then paste the link or code here."
+                           Foreground="{StaticResource FgMuted}"
+                           FontSize="11"
+                           Margin="0,8,0,0"
+                           TextWrapping="Wrap" />
             </StackPanel>
         </Border>
 
@@ -294,9 +300,11 @@
         <Grid Margin="0,2,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="8" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
@@ -305,12 +313,18 @@
                     Style="{StaticResource SecondaryButton}"
                     Click="OnOpenPreviewClick" />
 
-            <Button Grid.Column="2"
+            <Button x:Name="UpdateBtn"
+                    Grid.Column="2"
+                    Content="Check for updates"
+                    Style="{StaticResource SecondaryButton}"
+                    Click="OnUpdateClick" />
+
+            <Button Grid.Column="4"
                     Content="Hide to tray"
                     Style="{StaticResource SecondaryButton}"
                     Click="OnHideToTrayClick" />
 
-            <Button Grid.Column="4"
+            <Button Grid.Column="6"
                     Content="Save and apply"
                     Style="{StaticResource PrimaryButton}"
                     Click="OnSaveClick" />

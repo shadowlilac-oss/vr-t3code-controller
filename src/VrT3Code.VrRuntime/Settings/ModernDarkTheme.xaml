@@ -346,7 +346,7 @@
     <!-- Modern Secondary Button -->
     <Style x:Key="SecondaryButton" TargetType="Button">
         <Setter Property="Height" Value="34" />
-        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="Padding" Value="12,0" />
         <Setter Property="Background" Value="{StaticResource BgButtonSecondary}" />
         <Setter Property="Foreground" Value="{StaticResource FgPrimary}" />
         <Setter Property="BorderBrush" Value="{StaticResource BorderInput}" />

@@ -13,7 +13,7 @@ public sealed class T3AuthClient : IDisposable
     public const string OrchestrationProtocolHeader = "x-t3-orchestration-protocol";
     private const string TokenExchangeGrantType = "urn:ietf:params:oauth:grant-type:token-exchange";
     private const string BootstrapTokenType = "urn:t3:params:oauth:token-type:environment-bootstrap";
-    private const string AccessTokenType = "urn:t3:params:oauth:token-type:access_token";
+    private const string AccessTokenType = "urn:ietf:params:oauth:token-type:access_token";
 
     private readonly T3ConnectionConfig _config;
     private readonly HttpClient _http;
@@ -35,6 +35,8 @@ public sealed class T3AuthClient : IDisposable
         }
     }
 
+    public event Action<string>? AccessTokenExchanged;
+
     public T3AuthSession? CurrentSession => _session;
 
     public T3ConnectionConfig Config => _config;
@@ -42,16 +44,33 @@ public sealed class T3AuthClient : IDisposable
     public async Task<T3AuthSession> EnsureAuthenticatedAsync(CancellationToken cancellationToken)
     {
         T3EnvironmentInfo env = await DiscoverEnvironmentAsync(cancellationToken);
-        string? token = string.IsNullOrWhiteSpace(_config.AccessToken)
-            ? _session?.AccessToken
-            : _config.AccessToken.Trim();
+        string? token = !string.IsNullOrWhiteSpace(_session?.AccessToken)
+            ? _session.AccessToken
+            : (string.IsNullOrWhiteSpace(_config.AccessToken) ? null : _config.AccessToken.Trim());
 
         if (string.IsNullOrWhiteSpace(token) && !string.IsNullOrWhiteSpace(_config.PairingToken))
         {
             token = await ExchangeBootstrapTokenAsync(_config.PairingToken.Trim(), cancellationToken);
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                AccessTokenExchanged?.Invoke(token);
+            }
         }
 
         bool authenticated = await CheckSessionAsync(token, cancellationToken);
+
+        // If a one-time pairing code was placed in AccessToken directly, exchange it automatically.
+        if (!authenticated && !string.IsNullOrWhiteSpace(token) && !token.Contains('.', StringComparison.Ordinal))
+        {
+            string? exchanged = await ExchangeBootstrapTokenAsync(token, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(exchanged))
+            {
+                token = exchanged;
+                authenticated = await CheckSessionAsync(token, cancellationToken);
+                AccessTokenExchanged?.Invoke(token);
+            }
+        }
+
         _session = new T3AuthSession(token, authenticated, env, DateTimeOffset.UtcNow);
         return _session;
     }

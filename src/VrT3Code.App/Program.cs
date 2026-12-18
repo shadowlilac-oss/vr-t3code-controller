@@ -17,6 +17,12 @@ public static class Program
             return 0;
         }
 
+        if (cli.RunAutoUpdate)
+        {
+            InstallerWindow.ShowModal(uninstallMode: false, autoUpdateMode: true);
+            return 0;
+        }
+
         if (cli.RunUninstaller)
         {
             InstallerWindow.ShowModal(uninstallMode: true);

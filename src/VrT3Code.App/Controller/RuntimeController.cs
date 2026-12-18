@@ -2,6 +2,7 @@ using VrT3Code.App.Configuration;
 using VrT3Code.Audio.Capture;
 using VrT3Code.Domain.Models;
 using VrT3Code.Domain.State;
+using VrT3Code.Protocol.Auth;
 using VrT3Code.VrRuntime.OpenVr;
 using VrT3Code.VrRuntime.Settings;
 
@@ -100,7 +101,10 @@ public sealed class RuntimeController : IDisposable
                 _sessionCts = sessionCts;
             }
 
-            await using OverlayApplicationLoop loop = ServiceComposition.CreateApplication(snapshotConfig, hostPref);
+            await using OverlayApplicationLoop loop = ServiceComposition.CreateApplication(
+                snapshotConfig,
+                hostPref,
+                HandleAccessTokenExchanged);
             loop.SnapshotObserved += OnSnapshotObserved;
 
             lock (_sync)
@@ -200,9 +204,14 @@ public sealed class RuntimeController : IDisposable
     {
         lock (_sync)
         {
-            _config.ServerUrl = ServiceComposition.ParseServerUri(update.ServerUrl).ToString().TrimEnd('/');
-            _config.AccessToken = update.AccessToken;
-            _config.PairingToken = update.PairingToken;
+            string rawToken = !string.IsNullOrWhiteSpace(update.PairingToken)
+                ? update.PairingToken
+                : update.AccessToken;
+            ParsedPairingCredential parsed = PairingInputParser.Parse(rawToken, update.ServerUrl);
+
+            _config.ServerUrl = ServiceComposition.ParseServerUri(parsed.ServerUrl).ToString().TrimEnd('/');
+            _config.AccessToken = parsed.AccessToken;
+            _config.PairingToken = parsed.PairingToken;
             _config.Voice.MicrophoneDeviceId = update.SelectedMicDeviceId ?? string.Empty;
             _config.Voice.VoiceProvider = "environment";
             _config.Voice.VrcOscMuteMode = update.VrcOscMuteMode;
@@ -214,6 +223,21 @@ public sealed class RuntimeController : IDisposable
 
             AppConfigLoader.Save(_config, _explicitConfigPath);
             _sessionCts?.Cancel();
+        }
+    }
+
+    private void HandleAccessTokenExchanged(string accessToken)
+    {
+        if (string.IsNullOrWhiteSpace(accessToken))
+        {
+            return;
+        }
+
+        lock (_sync)
+        {
+            _config.AccessToken = accessToken;
+            _config.PairingToken = string.Empty;
+            AppConfigLoader.Save(_config, _explicitConfigPath);
         }
     }
 

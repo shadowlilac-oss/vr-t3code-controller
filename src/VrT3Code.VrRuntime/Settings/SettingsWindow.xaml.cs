@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Media;
 using VrT3Code.Domain.Models;
 using VrT3Code.Domain.Spatial;
+using VrT3Code.VrRuntime.Installer;
 
 namespace VrT3Code.VrRuntime.Settings;
 
@@ -21,8 +23,11 @@ public partial class SettingsWindow : Window
     private readonly Action _onOpenPreview;
     private readonly Func<(bool Ok, string Message)> _onRegisterSteamVr;
     private readonly Func<IReadOnlyList<AudioInputDeviceInfo>> _onRefreshMics;
+    private readonly Action? _onExitForUpdate;
 
     private IReadOnlyList<AudioInputDeviceInfo> _mics = Array.Empty<AudioInputDeviceInfo>();
+    private UpdateCheckResult? _pendingUpdate;
+    private bool _isUpdating;
     private bool _allowCloseExit;
 
     public SettingsWindow(
@@ -30,13 +35,15 @@ public partial class SettingsWindow : Window
         Action<SettingsUpdateRequest> onSaveAndApply,
         Action onOpenPreview,
         Func<(bool Ok, string Message)> onRegisterSteamVr,
-        Func<IReadOnlyList<AudioInputDeviceInfo>> onRefreshMics)
+        Func<IReadOnlyList<AudioInputDeviceInfo>> onRefreshMics,
+        Action? onExitForUpdate = null)
     {
         _getSnapshot = getSnapshot;
         _onSaveAndApply = onSaveAndApply;
         _onOpenPreview = onOpenPreview;
         _onRegisterSteamVr = onRegisterSteamVr;
         _onRefreshMics = onRefreshMics;
+        _onExitForUpdate = onExitForUpdate;
 
         InitializeComponent();
         SourceInitialized += (_, _) => DarkThemeHelper.EnableDarkTitleBar(this);
@@ -169,6 +176,77 @@ public partial class SettingsWindow : Window
 
     private void OnOpenPreviewClick(object sender, RoutedEventArgs e) => _onOpenPreview();
 
+    private async void OnUpdateClick(object sender, RoutedEventArgs e)
+    {
+        if (_isUpdating)
+        {
+            return;
+        }
+
+        _isUpdating = true;
+        UpdateBtn.IsEnabled = false;
+        try
+        {
+            if (_pendingUpdate is { UpdateAvailable: true } ready)
+            {
+                if (!string.IsNullOrWhiteSpace(ready.SetupDownloadUrl))
+                {
+                    UpdateBtn.Content = "Downloading...";
+                    ShowFeedback($"Downloading v{ready.LatestVersion}...", MutedBrush);
+                    var progress = new Progress<int>(pct =>
+                    {
+                        UpdateBtn.Content = $"Downloading {pct}%";
+                        ShowFeedback($"Downloading v{ready.LatestVersion} ({pct}%)...", MutedBrush);
+                    });
+
+                    string setupPath = await UpdateService.DownloadSetupAsync(
+                        ready.SetupDownloadUrl,
+                        ready.LatestVersion,
+                        progress);
+
+                    ShowFeedback($"Applying v{ready.LatestVersion} and restarting...", ConnectedBrush);
+                    UpdateService.LaunchSilentUpdate(setupPath);
+                    _onExitForUpdate?.Invoke();
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(ready.ReleasePageUrl))
+                {
+                    Process.Start(new ProcessStartInfo(ready.ReleasePageUrl) { UseShellExecute = true });
+                    return;
+                }
+            }
+
+            UpdateBtn.Content = "Checking...";
+            ShowFeedback("Checking GitHub Releases...", MutedBrush);
+            UpdateCheckResult result = await UpdateService.CheckForUpdateAsync();
+            _pendingUpdate = result;
+
+            if (result.UpdateAvailable)
+            {
+                UpdateBtn.Content = $"Update to v{result.LatestVersion}";
+                ShowFeedback(result.Message, ConnectedBrush);
+            }
+            else
+            {
+                UpdateBtn.Content = "Check for updates";
+                ShowFeedback(result.Message, MutedBrush);
+            }
+        }
+        catch (Exception ex)
+        {
+            UpdateBtn.Content = _pendingUpdate is { UpdateAvailable: true } u
+                ? $"Update to v{u.LatestVersion}"
+                : "Check for updates";
+            ShowFeedback($"Update check failed: {ex.Message}", PendingBrush);
+        }
+        finally
+        {
+            _isUpdating = false;
+            UpdateBtn.IsEnabled = true;
+        }
+    }
+
     private void OnMinimizeClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     private void OnHideToTrayClick(object sender, RoutedEventArgs e) => Hide();
@@ -185,12 +263,11 @@ public partial class SettingsWindow : Window
         };
 
         string rawToken = TokenBox.Password.Trim();
-        bool looksLikePairing = rawToken.StartsWith("t3p_", StringComparison.OrdinalIgnoreCase);
 
         var update = new SettingsUpdateRequest(
             ServerUrl: string.IsNullOrWhiteSpace(ServerUrlBox.Text) ? "http://127.0.0.1:3773" : ServerUrlBox.Text.Trim(),
-            AccessToken: looksLikePairing ? string.Empty : rawToken,
-            PairingToken: looksLikePairing ? rawToken : string.Empty,
+            AccessToken: string.Empty,
+            PairingToken: rawToken,
             SelectedMicDeviceId: GetSelectedMicId(),
             VrcOscMuteMode: vrcMode,
             VrcOscHost: string.IsNullOrWhiteSpace(OscHostBox.Text) ? "127.0.0.1" : OscHostBox.Text.Trim(),
@@ -200,6 +277,7 @@ public partial class SettingsWindow : Window
             Opacity: (float)Math.Round(OpacitySlider.Value) / 100f);
 
         _onSaveAndApply(update);
+        ServerUrlBox.Text = _getSnapshot().ServerUrl;
         ShowFeedback("Settings saved and applied.", ConnectedBrush);
     }
 

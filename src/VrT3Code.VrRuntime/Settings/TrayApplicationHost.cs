@@ -105,7 +105,13 @@ public sealed class TrayApplicationHost : IDisposable
             _onSaveAndApply,
             _onToggleDesktopPreview,
             _onRegisterSteamVr,
-            _onRefreshMics);
+            _onRefreshMics,
+            onExitForUpdate: () =>
+            {
+                _settingsWindow?.AllowExit();
+                _onExitRequested();
+                Dispatcher.ExitAllFrames();
+            });
 
         var menu = new WinForms.ContextMenuStrip();
         menu.Items.Add("Open Settings", null, (_, _) => ShowSettings());

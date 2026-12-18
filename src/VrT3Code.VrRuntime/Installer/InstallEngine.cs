@@ -59,7 +59,15 @@ public static class InstallEngine
     {
         get
         {
-            Version? ver = Assembly.GetEntryAssembly()?.GetName().Version;
+            Assembly? entry = Assembly.GetEntryAssembly();
+            string? infoVer = entry?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+            if (!string.IsNullOrWhiteSpace(infoVer))
+            {
+                int plus = infoVer.IndexOf('+');
+                return plus >= 0 ? infoVer[..plus] : infoVer;
+            }
+
+            Version? ver = entry?.GetName().Version;
             return ver is null ? "0.1.0" : $"{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}";
         }
     }
@@ -126,6 +134,16 @@ public static class InstallEngine
         }
 
         progress.Report((100, "Installed."));
+    }
+
+    public static async Task ApplyAutoUpdateAsync(IProgress<(int Percent, string Status)> progress)
+    {
+        bool hadDesktopShortcut = File.Exists(DesktopShortcutPath);
+        await InstallAsync(
+            createDesktopShortcut: hadDesktopShortcut,
+            registerSteamVr: false,
+            progress: progress);
+        progress.Report((100, "Restarting..."));
     }
 
     public static async Task UninstallAsync(IProgress<(int Percent, string Status)> progress)

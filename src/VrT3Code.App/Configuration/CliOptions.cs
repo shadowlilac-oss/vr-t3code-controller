@@ -13,6 +13,7 @@ public sealed record CliOptions(
     bool RegisterManifest,
     bool RunInstaller,
     bool RunUninstaller,
+    bool RunAutoUpdate,
     bool ShowHelp)
 {
     public static CliOptions Parse(string[] args)
@@ -29,6 +30,7 @@ public sealed record CliOptions(
         bool registerManifest = false;
         bool runInstaller = false;
         bool runUninstaller = false;
+        bool runAutoUpdate = false;
         bool showHelp = false;
 
         for (int i = 0; i < args.Length; i++)
@@ -64,6 +66,9 @@ public sealed record CliOptions(
                 case "--uninstall":
                     runUninstaller = true;
                     break;
+                case "--apply-update":
+                    runAutoUpdate = true;
+                    break;
                 case "--config" when i + 1 < args.Length:
                     configPath = args[++i];
                     break;
@@ -95,6 +100,7 @@ public sealed record CliOptions(
             registerManifest,
             runInstaller,
             runUninstaller,
+            runAutoUpdate,
             showHelp);
     }
 

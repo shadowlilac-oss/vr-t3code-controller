@@ -25,7 +25,7 @@ Control [T3 Code](https://github.com/pingdotgg/t3code) from your wrist in SteamV
 
 The app opens a desktop settings window and stays in the Windows system tray. Pick your options and click Save and apply:
 
-- Set your T3 Code server address and optional access or pairing token.
+- In T3 Code, open Settings, then Sharing & access, click Create link (Standard), and paste the pairing link or code into VR Wrist Controller.
 - Pick your microphone device.
 - Choose how VRChat microphone muting behaves over OSC.
 - Pick your left or right wrist, set overlay opacity, enable SteamVR auto-launch, or open a desktop preview window.
