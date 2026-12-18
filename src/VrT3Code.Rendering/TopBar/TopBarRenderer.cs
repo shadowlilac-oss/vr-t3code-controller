@@ -1,5 +1,6 @@
 using SkiaSharp;
 using VrT3Code.Domain.Models;
+using VrT3Code.Domain.Spatial;
 using VrT3Code.Domain.State;
 using VrT3Code.Rendering.Layout;
 using VrT3Code.Rendering.Theme;
@@ -7,8 +8,9 @@ using VrT3Code.Rendering.Theme;
 namespace VrT3Code.Rendering.TopBar;
 
 /// <summary>
-/// Renders the complete Top Base Bar surface (1536x432): (+) button, horizontally scrollable thread cards,
-/// scroll track indicator, and 2-row provider usage limits bar.
+/// Renders the complete Top Surface (1536x508):
+/// optional top Done notification bar (with Settle + dismiss X), (+) button,
+/// smoothly animated priority-ordered thread cards, scroll track, and usage limit bars.
 /// </summary>
 public sealed class TopBarRenderer
 {
@@ -21,12 +23,16 @@ public sealed class TopBarRenderer
         DateTimeOffset now,
         long nowMs,
         T3Fonts fonts,
-        HitZoneRegistry hitZones)
+        HitZoneRegistry hitZones,
+        IReadOnlyList<AnimatedThreadCardSlot>? animatedSlots = null)
     {
         hitZones.Clear();
         canvas.Clear(SKColors.Transparent);
 
-        SKRect outer = new(1f, 1f, PanelMetrics.TopBarWidth - 1f, PanelMetrics.TopBarHeight - 1f);
+        // Compact floating notification bar above the base bar when any thread finishes
+        NotificationBarRenderer.Draw(canvas, uiState.DoneNotifications, hoveredZoneId, fonts, hitZones);
+
+        SKRect outer = PanelMetrics.BaseBarOuterBounds;
         CanvasPrimitives.DrawRoundedSurface(canvas, outer, PanelMetrics.OuterRadius, T3Palette.PanelBackground, T3Palette.BorderSubtle, 1.5f);
 
         PlusButtonRenderer.Draw(
@@ -35,9 +41,11 @@ public sealed class TopBarRenderer
             isHovered: hoveredZoneId == "top-plus",
             hitZones);
 
+        IReadOnlyList<AnimatedThreadCardSlot> slots = animatedSlots ?? BuildStaticOrderedSlots(snapshot.Threads);
         float contentWidth = RenderThreadCards(
             canvas,
             snapshot,
+            slots,
             uiState,
             horizontalScrollPx,
             hoveredZoneId,
@@ -61,9 +69,24 @@ public sealed class TopBarRenderer
         return contentWidth;
     }
 
+    private static AnimatedThreadCardSlot[] BuildStaticOrderedSlots(IReadOnlyList<ThreadSummary> threads)
+    {
+        IReadOnlyList<ThreadSummary> ordered = ThreadOrderingPolicy.OrderForWristBar(threads);
+        float stride = PanelMetrics.CardWidth + PanelMetrics.CardGap;
+        var slots = new AnimatedThreadCardSlot[ordered.Count];
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            float x = i * stride;
+            slots[i] = new AnimatedThreadCardSlot(ordered[i], x, x, 1f);
+        }
+
+        return slots;
+    }
+
     private static float RenderThreadCards(
         SKCanvas canvas,
         BackendSnapshot snapshot,
+        IReadOnlyList<AnimatedThreadCardSlot> slots,
         OverlayUiState uiState,
         float scrollPx,
         string? hoveredZoneId,
@@ -73,36 +96,48 @@ public sealed class TopBarRenderer
         HitZoneRegistry hitZones)
     {
         SKRect viewport = PanelMetrics.CardsViewport;
-        if (snapshot.Threads.Count == 0)
+        if (slots.Count == 0)
         {
             string msg = snapshot.IsConnected
-                ? "No active threads in T3 Code. Tap (+) to launch one."
+                ? "No active threads in T3 Code. Tap (+) to start one."
                 : snapshot.ConnectionLabel;
             CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, msg, viewport.Left + 12f, viewport.MidY, fonts.Body, T3Palette.TextMuted);
             return 0f;
         }
 
-        float totalWidth = (snapshot.Threads.Count * PanelMetrics.CardWidth) +
-                           (Math.Max(0, snapshot.Threads.Count - 1) * PanelMetrics.CardGap);
+        float totalWidth = (slots.Count * PanelMetrics.CardWidth) +
+                           (Math.Max(0, slots.Count - 1) * PanelMetrics.CardGap);
 
         canvas.Save();
         canvas.ClipRect(viewport);
 
-        float x = PanelMetrics.CardsViewportLeft - scrollPx;
-        foreach (ThreadSummary thread in snapshot.Threads)
+        // Draw Done cards first and urgent/active cards on top so gliding animations layer naturally
+        for (int pass = 0; pass < 2; pass++)
         {
-            var cardRect = new SKRect(x, PanelMetrics.CardTop, x + PanelMetrics.CardWidth, PanelMetrics.CardTop + PanelMetrics.CardHeight);
-            if (cardRect.Right >= viewport.Left - 8f && cardRect.Left <= viewport.Right + 8f)
+            bool drawUrgentPass = pass == 1;
+            for (int i = 0; i < slots.Count; i++)
             {
-                bool isSelected = string.Equals(uiState.SelectedThreadId, thread.ThreadId, StringComparison.Ordinal);
-                bool isHovered = string.Equals(hoveredZoneId, $"card-{thread.ThreadId}", StringComparison.Ordinal);
-                ThreadCardRenderer.Draw(canvas, thread, cardRect, isSelected, isHovered, now, nowMs, fonts, hitZones);
-            }
+                AnimatedThreadCardSlot slot = slots[i];
+                bool isUrgent = ThreadOrderingPolicy.GetPriorityTier(slot.Thread.Status) == 0;
+                if (isUrgent != drawUrgentPass)
+                {
+                    continue;
+                }
 
-            x += PanelMetrics.CardWidth + PanelMetrics.CardGap;
+                float x = PanelMetrics.CardsViewportLeft + slot.VisualX - scrollPx;
+                var cardRect = new SKRect(x, PanelMetrics.CardTop, x + PanelMetrics.CardWidth, PanelMetrics.CardTop + PanelMetrics.CardHeight);
+                if (cardRect.Right < viewport.Left - 8f || cardRect.Left > viewport.Right + 8f)
+                {
+                    continue;
+                }
+
+                bool isSelected = string.Equals(uiState.SelectedThreadId, slot.Thread.ThreadId, StringComparison.Ordinal);
+                bool isHovered = string.Equals(hoveredZoneId, $"card-{slot.Thread.ThreadId}", StringComparison.Ordinal);
+                ThreadCardRenderer.Draw(canvas, slot.Thread, cardRect, isSelected, isHovered, now, nowMs, fonts, hitZones);
+            }
         }
 
-        // Subtle right-edge fade when more cards sit off-screen
+        // Smooth right-edge fade when more cards sit off-screen
         if (totalWidth - scrollPx > viewport.Width + 6f)
         {
             var fadeRect = new SKRect(viewport.Right - 56f, viewport.Top, viewport.Right, viewport.Bottom);

@@ -40,4 +40,14 @@ public sealed class T3CommandBuilderTests
         Assert.Equal("runtime-request.respond", input["type"]?.GetValue<string>());
         Assert.Equal("Auto-mute while recording", input["answers"]?["q1"]?.GetValue<string>());
     }
+
+    [Fact]
+    public void BuildsSettleThreadCommandMatchingOrchestrationV2()
+    {
+        JsonObject settle = T3CommandBuilder.BuildSettleThreadCommand("thr-99", commandId: "cmd-settle-1");
+        Assert.Equal("thread.settle", settle["type"]?.GetValue<string>());
+        Assert.Equal("cmd-settle-1", settle["commandId"]?.GetValue<string>());
+        Assert.Equal("thr-99", settle["threadId"]?.GetValue<string>());
+        Assert.False(string.IsNullOrWhiteSpace(settle["settledAt"]?.GetValue<string>()));
+    }
 }

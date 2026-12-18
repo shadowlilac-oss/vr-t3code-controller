@@ -4,36 +4,98 @@ using VrT3Code.Domain.Models;
 namespace VrT3Code.Rendering.Theme;
 
 /// <summary>
-/// Renders authentic T3 Code provider marks: Antigravity rainbow arch, Claude orange starburst, and Codex hex.
+/// Renders every official T3 Code provider logo using exact SVG path data from ProviderSvgCatalog,
+/// plus the Antigravity rainbow arch and a clean initials badge fallback for custom ACP agents.
 /// </summary>
 public static class ProviderLogoDrawer
 {
-    public static void Draw(SKCanvas canvas, ProviderKind kind, float cx, float cy, float size)
+    public static void Draw(
+        SKCanvas canvas,
+        ProviderKind kind,
+        float cx,
+        float cy,
+        float size,
+        string? customLabel = null,
+        T3Fonts? fonts = null)
     {
-        switch (kind)
+        if (kind == ProviderKind.Antigravity)
         {
-            case ProviderKind.Antigravity:
-                DrawAntigravityArch(canvas, cx, cy, size);
-                break;
-            case ProviderKind.ClaudeAgent:
-                DrawClaudeStarburst(canvas, cx, cy, size);
-                break;
-            case ProviderKind.Codex:
-                DrawCodexHex(canvas, cx, cy, size);
-                break;
-            default:
-                DrawFallbackDot(canvas, cx, cy, size);
-                break;
+            DrawAntigravityArch(canvas, cx, cy, size);
+            return;
         }
+
+        if (ProviderSvgCatalog.TryGet(kind, out ProviderSvgSpec? spec) && spec is not null)
+        {
+            DrawSvgSpec(canvas, spec, cx, cy, size);
+            return;
+        }
+
+        DrawCustomMonogram(canvas, cx, cy, size, customLabel, fonts);
     }
 
     public static SKColor UsageFillColor(ProviderKind kind) => kind switch
     {
         ProviderKind.Antigravity => T3Palette.UsageFillAntigravity,
-        ProviderKind.ClaudeAgent => T3Palette.UsageFillClaude,
+        ProviderKind.ClaudeAgent or ProviderKind.Anthropic => T3Palette.UsageFillClaude,
         ProviderKind.Codex => T3Palette.UsageFillCodex,
+        ProviderKind.Kiro => SKColor.Parse("#a875ff"),
+        ProviderKind.Muse => SKColor.Parse("#38bdf8"),
+        ProviderKind.Cursor or ProviderKind.Grok => SKColor.Parse("#cbd5e1"),
+        ProviderKind.OpenCode => SKColor.Parse("#e2e8f0"),
+        ProviderKind.Pi => SKColor.Parse("#94a3b8"),
+        ProviderKind.Fx => SKColor.Parse("#f472b6"),
+        ProviderKind.OpenRouter => SKColor.Parse("#818cf8"),
+        ProviderKind.Ollama => SKColor.Parse("#a3e635"),
         _ => T3Palette.UsageFillAntigravity,
     };
+
+    private static void DrawSvgSpec(SKCanvas canvas, ProviderSvgSpec spec, float cx, float cy, float size)
+    {
+        SKRect vb = spec.ViewBox;
+        if (vb.Width <= 0f || vb.Height <= 0f)
+        {
+            return;
+        }
+
+        float scale = Math.Min(size / vb.Width, size / vb.Height);
+        float drawW = vb.Width * scale;
+        float drawH = vb.Height * scale;
+        float offsetX = cx - (drawW * 0.5f);
+        float offsetY = cy - (drawH * 0.5f);
+
+        canvas.Save();
+        canvas.Translate(offsetX, offsetY);
+        canvas.Scale(scale, scale);
+        canvas.Translate(-vb.Left, -vb.Top);
+
+        foreach (SvgPathLayer layer in spec.Layers)
+        {
+            using var paint = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Fill,
+            };
+
+            if (layer.GradientColors is { Length: > 1 })
+            {
+                using var shader = SKShader.CreateLinearGradient(
+                    layer.GradientStart,
+                    layer.GradientEnd,
+                    layer.GradientColors,
+                    layer.GradientStops,
+                    SKShaderTileMode.Clamp);
+                paint.Shader = shader;
+                canvas.DrawPath(layer.Path, paint);
+            }
+            else
+            {
+                paint.Color = layer.SolidFill ?? spec.DefaultFill;
+                canvas.DrawPath(layer.Path, paint);
+            }
+        }
+
+        canvas.Restore();
+    }
 
     private static void DrawAntigravityArch(SKCanvas canvas, float cx, float cy, float size)
     {
@@ -75,77 +137,29 @@ public static class ProviderLogoDrawer
         canvas.DrawPath(path, paint);
     }
 
-    private static void DrawClaudeStarburst(SKCanvas canvas, float cx, float cy, float size)
+    private static void DrawCustomMonogram(SKCanvas canvas, float cx, float cy, float size, string? label, T3Fonts? fonts)
     {
-        float outer = size * 0.48f;
-        float inner = size * 0.14f;
-        using var paint = new SKPaint
-        {
-            Color = SKColor.Parse("#e8845c"),
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = Math.Max(2.4f, size * 0.11f),
-            StrokeCap = SKStrokeCap.Round,
-        };
+        float r = size * 0.48f;
+        var rect = new SKRect(cx - r, cy - r, cx + r, cy + r);
+        CanvasPrimitives.DrawRoundedSurface(canvas, rect, 6f, T3Palette.ElevatedSurface, T3Palette.BorderStrong, 1.2f);
 
-        const int rays = 8;
-        for (int i = 0; i < rays; i++)
+        if (fonts is not null)
         {
-            float rad = i * MathF.PI * 2f / rays;
-            float dx = MathF.Cos(rad);
-            float dy = MathF.Sin(rad);
-            canvas.DrawLine(cx + (dx * inner), cy + (dy * inner), cx + (dx * outer), cy + (dy * outer), paint);
+            string initials = ExtractInitials(label);
+            CanvasPrimitives.DrawCenteredText(canvas, initials, cx, cy, fonts.Badge, T3Palette.TextPrimary);
         }
     }
 
-    private static void DrawCodexHex(SKCanvas canvas, float cx, float cy, float size)
+    private static string ExtractInitials(string? label)
     {
-        float r = size * 0.44f;
-        using var path = new SKPath();
-        for (int i = 0; i < 6; i++)
+        if (string.IsNullOrWhiteSpace(label))
         {
-            float rad = (i * 60f - 30f) * MathF.PI / 180f;
-            float px = cx + (MathF.Cos(rad) * r);
-            float py = cy + (MathF.Sin(rad) * r);
-            if (i == 0)
-            {
-                path.MoveTo(px, py);
-            }
-            else
-            {
-                path.LineTo(px, py);
-            }
+            return "AI";
         }
 
-        path.Close();
-
-        using var stroke = new SKPaint
-        {
-            Color = T3Palette.TextPrimary,
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-            StrokeWidth = Math.Max(2.4f, size * 0.11f),
-            StrokeJoin = SKStrokeJoin.Round,
-        };
-        canvas.DrawPath(path, stroke);
-
-        using var center = new SKPaint
-        {
-            Color = T3Palette.TextPrimary,
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill,
-        };
-        canvas.DrawCircle(cx, cy, r * 0.28f, center);
-    }
-
-    private static void DrawFallbackDot(SKCanvas canvas, float cx, float cy, float size)
-    {
-        using var paint = new SKPaint
-        {
-            Color = T3Palette.TextSecondary,
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill,
-        };
-        canvas.DrawCircle(cx, cy, size * 0.25f, paint);
+        string trimmed = label.Trim();
+        return trimmed.Length >= 2
+            ? trimmed[..2].ToUpperInvariant()
+            : trimmed.ToUpperInvariant();
     }
 }

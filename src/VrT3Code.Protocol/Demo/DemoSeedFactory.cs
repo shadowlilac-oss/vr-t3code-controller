@@ -34,6 +34,9 @@ public static class DemoSeedFactory
             new(ProviderKind.Antigravity, "antigravity", "Antigravity", "gemini-2.5-pro", true),
             new(ProviderKind.ClaudeAgent, "claudeAgent", "Claude", "claude-sonnet-4", true),
             new(ProviderKind.Codex, "codex", "Codex", "gpt-5-codex", true),
+            new(ProviderKind.Kiro, "kiro", "Kiro", "kiro-auto", true),
+            new(ProviderKind.Cursor, "cursor", "Cursor", "cursor-agent", true),
+            new(ProviderKind.OpenCode, "opencode", "OpenCode", "opencode-default", true),
         };
 
         var threads = new List<ThreadSummary>
@@ -95,11 +98,11 @@ public static class DemoSeedFactory
                 "CL",
                 "#34d399",
                 "Benchmark log parser throughput",
-                ProviderKind.Antigravity,
-                "gemini-2.5-pro",
-                ThreadActivityStatus.Stopped,
-                null,
-                now - TimeSpan.FromMinutes(11),
+                ProviderKind.Kiro,
+                "kiro-auto",
+                ThreadActivityStatus.Working,
+                now - TimeSpan.FromSeconds(24),
+                now - TimeSpan.FromSeconds(1),
                 0,
                 false),
         };
@@ -248,19 +251,18 @@ public static class DemoSeedFactory
         var turn = new ThreadTurn(
             "cli-t0",
             0,
-            TurnStatus.Interrupted,
-            now - TimeSpan.FromMinutes(13),
-            now - TimeSpan.FromMinutes(11),
+            TurnStatus.Running,
+            now - TimeSpan.FromSeconds(24),
+            null,
             null,
             new TurnEntry[]
             {
-                new("cli-u0", TurnEntryKind.UserMessage, now - TimeSpan.FromMinutes(13), Text: "Benchmark streaming JSON log parser throughput on 100 MB fixtures."),
-                new("cli-a0", TurnEntryKind.AssistantMessage, now - TimeSpan.FromMinutes(12),
+                new("cli-u0", TurnEntryKind.UserMessage, now - TimeSpan.FromSeconds(24), Text: "Benchmark streaming JSON log parser throughput on 100 MB fixtures."),
+                new("cli-a0", TurnEntryKind.AssistantMessage, now - TimeSpan.FromSeconds(10),
                     Text: "Captured baseline throughput at `410 MB/s` single-threaded before switching to pooled buffers.",
                     Chunks: ParagraphChunkSplitter.SplitImmediate("Captured baseline throughput at `410 MB/s` single-threaded before switching to pooled buffers.", nowMs - 2000)),
-                new("cli-int", TurnEntryKind.SystemNotice, now - TimeSpan.FromMinutes(11), Text: "Run interrupted"),
             });
 
-        return new ThreadDetail("thr-cli", new[] { turn }, false, now);
+        return new ThreadDetail("thr-cli", new[] { turn }, true, now);
     }
 }

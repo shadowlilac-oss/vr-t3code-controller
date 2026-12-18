@@ -41,6 +41,7 @@ public sealed class DemoT3Backend : IT3Backend
 
         _runners["thr-api"] = new DemoThreadRunnerState(DemoScripts.BuildCacheRefactorScript("thr-api"), _clock.ElapsedMilliseconds + 900);
         _runners["thr-wrist"] = new DemoThreadRunnerState(DemoScripts.BuildOverlayAnchorScript("thr-wrist"), _clock.ElapsedMilliseconds + 1800);
+        _runners["thr-cli"] = new DemoThreadRunnerState(DemoScripts.BuildQuickBenchmarkScript(), _clock.ElapsedMilliseconds + 1400);
 
         _snapshot = BuildSnapshotLocked();
     }
@@ -181,6 +182,37 @@ public sealed class DemoT3Backend : IT3Backend
                 ActiveTurnStartedAt = null,
                 PendingRequestCount = 0,
                 LastUpdatedAt = now,
+            };
+
+            updated = BuildSnapshotLocked();
+        }
+
+        SnapshotChanged?.Invoke(updated);
+        return Task.CompletedTask;
+    }
+
+    public Task SettleThreadAsync(string threadId, CancellationToken cancellationToken)
+    {
+        BackendSnapshot updated;
+        lock (_lock)
+        {
+            int idx = _threads.FindIndex(t => t.ThreadId == threadId);
+            if (idx < 0)
+            {
+                return Task.CompletedTask;
+            }
+
+            _runners.Remove(threadId);
+            foreach (PendingInputItem pending in _pendingQueue.Snapshot().Where(p => p.ThreadId == threadId))
+            {
+                _pendingQueue.Remove(pending.RequestId);
+            }
+
+            _threads[idx] = _threads[idx] with
+            {
+                IsSettled = true,
+                PendingRequestCount = 0,
+                LastUpdatedAt = DateTimeOffset.UtcNow,
             };
 
             updated = BuildSnapshotLocked();
@@ -628,7 +660,19 @@ public sealed class DemoT3Backend : IT3Backend
             ThreadDetails: new Dictionary<string, ThreadDetail>(_details, StringComparer.Ordinal),
             PendingInputs: _pendingQueue.Snapshot(),
             UsageByProvider: new Dictionary<ProviderKind, ProviderUsageSnapshot>(_usage),
-            VoiceStatus: new VoiceServiceStatus(true, true, "T3 Code Voice (Demo)", null),
+            VoiceStatus: new VoiceServiceStatus(
+                true,
+                true,
+                "T3 Code Voice (Demo)",
+                null,
+                new[]
+                {
+                    new T3VoiceProviderOption(T3VoiceProviderKind.Environment, "environment", T3VoiceProviderParser.ToDisplayName(T3VoiceProviderKind.Environment), true),
+                    new T3VoiceProviderOption(T3VoiceProviderKind.OpenAi, "openai", T3VoiceProviderParser.ToDisplayName(T3VoiceProviderKind.OpenAi), true),
+                    new T3VoiceProviderOption(T3VoiceProviderKind.Xai, "xai", T3VoiceProviderParser.ToDisplayName(T3VoiceProviderKind.Xai), true),
+                    new T3VoiceProviderOption(T3VoiceProviderKind.OpenRouter, "openrouter", T3VoiceProviderParser.ToDisplayName(T3VoiceProviderKind.OpenRouter), true),
+                    new T3VoiceProviderOption(T3VoiceProviderKind.ElevenLabs, "elevenlabs", T3VoiceProviderParser.ToDisplayName(T3VoiceProviderKind.ElevenLabs), true),
+                }),
             UpdatedAt: DateTimeOffset.UtcNow);
         return _snapshot;
     }

@@ -7,11 +7,13 @@ using VrT3Code.Protocol.Auth;
 namespace VrT3Code.Protocol.Voice;
 
 /// <summary>
-/// Queries T3 Code's /api/voice/status and uploads WAV audio strictly to T3 Code's /api/voice/transcribe
-/// when live WebSocket streaming (/ws/voice) is not supported by the active T3 Code voice backend.
+/// Queries T3 Code's /api/voice/status and /api/voice/cloud/keys, and uploads WAV audio strictly
+/// through T3 Code's /api/voice/transcribe or /api/voice/cloud/:provider/transcribe endpoints.
 /// </summary>
 public sealed class T3CloudVoiceFallbackClient
 {
+    public const string DefaultOpenRouterModel = "openai/whisper-large-v3-turbo";
+
     private readonly T3AuthClient _authClient;
 
     public T3CloudVoiceFallbackClient(T3AuthClient authClient)
@@ -21,60 +23,113 @@ public sealed class T3CloudVoiceFallbackClient
 
     public async Task<VoiceServiceStatus> CheckStatusAsync(CancellationToken cancellationToken)
     {
+        bool envAvailable = false;
+        bool supportsStreaming = false;
+        string? providerLabel = null;
+        string? reason = null;
+
         try
         {
             using HttpRequestMessage req = _authClient.CreateAuthenticatedRequest(HttpMethod.Get, "/api/voice/status");
             using HttpResponseMessage resp = await _authClient.HttpClient.SendAsync(req, cancellationToken);
-            if (!resp.IsSuccessStatusCode)
+            if (resp.IsSuccessStatusCode)
             {
-                return new VoiceServiceStatus(false, false, null, $"Voice status HTTP {(int)resp.StatusCode}");
+                string body = await resp.Content.ReadAsStringAsync(cancellationToken);
+                using JsonDocument doc = JsonDocument.Parse(body);
+                JsonElement root = doc.RootElement;
+
+                envAvailable = ReadBool(root, "available", "enabled", "ready") ?? true;
+                supportsStreaming = ReadBool(root, "streaming") ?? true;
+                providerLabel = ReadString(root, "provider", "model") ?? "T3 Code Server";
+                reason = ReadString(root, "reason", "error");
             }
-
-            string body = await resp.Content.ReadAsStringAsync(cancellationToken);
-            using JsonDocument doc = JsonDocument.Parse(body);
-            JsonElement root = doc.RootElement;
-
-            bool available = true;
-            if (root.TryGetProperty("available", out JsonElement availEl) &&
-                (availEl.ValueKind == JsonValueKind.True || availEl.ValueKind == JsonValueKind.False))
+            else
             {
-                available = availEl.GetBoolean();
+                reason = $"Voice status HTTP {(int)resp.StatusCode}";
             }
-            else if (root.TryGetProperty("enabled", out JsonElement enEl) &&
-                     (enEl.ValueKind == JsonValueKind.True || enEl.ValueKind == JsonValueKind.False))
-            {
-                available = enEl.GetBoolean();
-            }
-
-            bool streaming = true;
-            if (root.TryGetProperty("streaming", out JsonElement stEl) &&
-                (stEl.ValueKind == JsonValueKind.True || stEl.ValueKind == JsonValueKind.False))
-            {
-                streaming = stEl.GetBoolean();
-            }
-
-            string? providerLabel = root.TryGetProperty("provider", out JsonElement provEl) && provEl.ValueKind == JsonValueKind.String
-                ? provEl.GetString()
-                : "T3 Code Voice";
-
-            string? reason = root.TryGetProperty("reason", out JsonElement reasonEl) && reasonEl.ValueKind == JsonValueKind.String
-                ? reasonEl.GetString()
-                : null;
-
-            return new VoiceServiceStatus(available, streaming, providerLabel, reason);
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            return new VoiceServiceStatus(false, false, null, ex.Message);
+            reason = ex.Message;
         }
+
+        IReadOnlyList<T3VoiceProviderOption> providers = await FetchAvailableProvidersAsync(envAvailable, cancellationToken);
+        bool anyAvailable = envAvailable || providers.Any(p => p.IsConfigured);
+
+        return new VoiceServiceStatus(
+            anyAvailable,
+            supportsStreaming,
+            providerLabel ?? "T3 Code Voice",
+            anyAvailable ? null : reason,
+            providers);
+    }
+
+    public async Task<IReadOnlyList<T3VoiceProviderOption>> FetchAvailableProvidersAsync(
+        bool environmentReady,
+        CancellationToken cancellationToken)
+    {
+        var list = new List<T3VoiceProviderOption>
+        {
+            new(
+                T3VoiceProviderKind.Environment,
+                T3VoiceProviderParser.ToId(T3VoiceProviderKind.Environment),
+                T3VoiceProviderParser.ToDisplayName(T3VoiceProviderKind.Environment),
+                environmentReady),
+        };
+
+        try
+        {
+            using HttpRequestMessage req = _authClient.CreateAuthenticatedRequest(HttpMethod.Get, "/api/voice/cloud/keys");
+            using HttpResponseMessage resp = await _authClient.HttpClient.SendAsync(req, cancellationToken);
+            if (resp.IsSuccessStatusCode)
+            {
+                string body = await resp.Content.ReadAsStringAsync(cancellationToken);
+                using JsonDocument doc = JsonDocument.Parse(body);
+                JsonElement root = doc.RootElement;
+
+                AddCloudOption(list, T3VoiceProviderKind.OpenAi, ReadBool(root, "openai") ?? false);
+                AddCloudOption(list, T3VoiceProviderKind.Xai, ReadBool(root, "xai") ?? false);
+                AddCloudOption(list, T3VoiceProviderKind.OpenRouter, ReadBool(root, "openrouter") ?? false);
+                AddCloudOption(list, T3VoiceProviderKind.ElevenLabs, ReadBool(root, "elevenlabs") ?? false);
+                return list;
+            }
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Fall through with unconfigured cloud markers if endpoint is absent on older servers.
+        }
+
+        AddCloudOption(list, T3VoiceProviderKind.OpenAi, false);
+        AddCloudOption(list, T3VoiceProviderKind.Xai, false);
+        AddCloudOption(list, T3VoiceProviderKind.OpenRouter, false);
+        AddCloudOption(list, T3VoiceProviderKind.ElevenLabs, false);
+        return list;
     }
 
     public async Task<string> TranscribePcm16ViaT3HttpAsync(
         byte[] pcm16MonoBytes,
         int sampleRateHz,
+        T3VoiceProviderKind provider,
+        string? openRouterModel,
         CancellationToken cancellationToken)
     {
         byte[] wavBytes = EncodeMonoPcm16Wav(pcm16MonoBytes, sampleRateHz);
+
+        if (provider != T3VoiceProviderKind.Environment)
+        {
+            string slug = T3VoiceProviderParser.ToId(provider);
+            string path = provider == T3VoiceProviderKind.OpenRouter
+                ? $"/api/voice/cloud/{slug}/transcribe?model={Uri.EscapeDataString(string.IsNullOrWhiteSpace(openRouterModel) ? DefaultOpenRouterModel : openRouterModel)}"
+                : $"/api/voice/cloud/{slug}/transcribe";
+
+            using HttpRequestMessage cloudReq = _authClient.CreateAuthenticatedRequest(HttpMethod.Post, path);
+            cloudReq.Content = new ByteArrayContent(wavBytes);
+            cloudReq.Content.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+
+            using HttpResponseMessage cloudResp = await _authClient.HttpClient.SendAsync(cloudReq, cancellationToken);
+            cloudResp.EnsureSuccessStatusCode();
+            return await ParseTranscriptionTextAsync(cloudResp, cancellationToken);
+        }
 
         using var form = new MultipartFormDataContent();
         using var audioContent = new ByteArrayContent(wavBytes);
@@ -86,15 +141,7 @@ public sealed class T3CloudVoiceFallbackClient
 
         using HttpResponseMessage resp = await _authClient.HttpClient.SendAsync(req, cancellationToken);
         resp.EnsureSuccessStatusCode();
-
-        string body = await resp.Content.ReadAsStringAsync(cancellationToken);
-        using JsonDocument doc = JsonDocument.Parse(body);
-        if (doc.RootElement.TryGetProperty("text", out JsonElement textEl) && textEl.ValueKind == JsonValueKind.String)
-        {
-            return textEl.GetString()?.Trim() ?? string.Empty;
-        }
-
-        return string.Empty;
+        return await ParseTranscriptionTextAsync(resp, cancellationToken);
     }
 
     public static byte[] EncodeMonoPcm16Wav(ReadOnlySpan<byte> pcm16Bytes, int sampleRateHz)
@@ -114,7 +161,7 @@ public sealed class T3CloudVoiceFallbackClient
         writer.Write("WAVE"u8);
         writer.Write("fmt "u8);
         writer.Write(16);
-        writer.Write((short)1); // PCM
+        writer.Write((short)1);
         writer.Write(channels);
         writer.Write(sampleRateHz);
         writer.Write(byteRate);
@@ -126,5 +173,53 @@ public sealed class T3CloudVoiceFallbackClient
         writer.Flush();
 
         return wav;
+    }
+
+    private static async Task<string> ParseTranscriptionTextAsync(HttpResponseMessage resp, CancellationToken ct)
+    {
+        string body = await resp.Content.ReadAsStringAsync(ct);
+        using JsonDocument doc = JsonDocument.Parse(body);
+        if (doc.RootElement.TryGetProperty("text", out JsonElement textEl) && textEl.ValueKind == JsonValueKind.String)
+        {
+            return textEl.GetString()?.Trim() ?? string.Empty;
+        }
+
+        return string.Empty;
+    }
+
+    private static void AddCloudOption(List<T3VoiceProviderOption> list, T3VoiceProviderKind kind, bool configured)
+    {
+        list.Add(new T3VoiceProviderOption(
+            kind,
+            T3VoiceProviderParser.ToId(kind),
+            T3VoiceProviderParser.ToDisplayName(kind),
+            configured));
+    }
+
+    private static bool? ReadBool(JsonElement root, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            if (root.TryGetProperty(name, out JsonElement el) &&
+                (el.ValueKind == JsonValueKind.True || el.ValueKind == JsonValueKind.False))
+            {
+                return el.GetBoolean();
+            }
+        }
+
+        return null;
+    }
+
+    private static string? ReadString(JsonElement root, params string[] names)
+    {
+        foreach (string name in names)
+        {
+            if (root.TryGetProperty(name, out JsonElement el) && el.ValueKind == JsonValueKind.String)
+            {
+                return el.GetString();
+            }
+        }
+
+        return null;
     }
 }

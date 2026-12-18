@@ -230,6 +230,10 @@ public static class T3ShellProjectionMapper
                 ?? DateTimeOffset.UtcNow;
             DateTimeOffset? startedAt = T3JsonParsers.ReadTimestamp(el, "activeTurnStartedAt", "runStartedAt", "startedAt");
             bool unread = T3JsonParsers.ReadBool(el, "hasUnread", "unread") ?? false;
+            string? settledOverride = T3JsonParsers.ReadString(el, "settledOverride");
+            bool isSettled = string.Equals(settledOverride, "settled", StringComparison.OrdinalIgnoreCase) ||
+                             (string.IsNullOrEmpty(settledOverride) && T3JsonParsers.ReadTimestamp(el, "settledAt").HasValue);
+            string? providerLabelOverride = T3JsonParsers.ReadString(el, "providerLabel", "providerDisplayName") ?? rawProvider;
 
             list.Add(new ThreadSummary(
                 threadId,
@@ -246,7 +250,9 @@ public static class T3ShellProjectionMapper
                 startedAt,
                 updatedAt,
                 threadPendingCount,
-                unread));
+                unread,
+                isSettled,
+                providerLabelOverride));
         }
 
         return list;

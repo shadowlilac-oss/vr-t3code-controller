@@ -5,6 +5,7 @@
       "app_key": "t3code.vr.wrist.controller",
       "launch_type": "binary",
       "binary_path_windows": "VrT3CodeController.exe",
+      "arguments": "--minimized",
       "is_dashboard_overlay": true,
       "strings": {
         "en_us": {

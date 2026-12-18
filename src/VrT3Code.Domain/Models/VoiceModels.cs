@@ -17,6 +17,29 @@ public enum VoiceTargetKind
     NewThreadDraft = 3,
 }
 
+/// <summary>
+/// Voice transcription provider routed strictly through T3 Code's server.
+/// </summary>
+public enum T3VoiceProviderKind
+{
+    Environment = 0,
+    OpenAi = 1,
+    Xai = 2,
+    OpenRouter = 3,
+    ElevenLabs = 4,
+}
+
+public sealed record AudioInputDeviceInfo(
+    string DeviceId,
+    string Name,
+    bool IsDefault);
+
+public sealed record T3VoiceProviderOption(
+    T3VoiceProviderKind Kind,
+    string Id,
+    string DisplayName,
+    bool IsConfigured);
+
 public sealed record VoiceTranscriptUpdate(
     int Revision,
     string CommittedText,
@@ -46,7 +69,8 @@ public sealed record VoiceServiceStatus(
     bool Available,
     bool SupportsStreamingWs,
     string? ProviderLabel,
-    string? UnavailableReason);
+    string? UnavailableReason,
+    IReadOnlyList<T3VoiceProviderOption>? AvailableProviders = null);
 
 public sealed record VoiceSessionState(
     VoiceCaptureState State,
@@ -70,4 +94,42 @@ public sealed record VoiceSessionState(
 
     public string CombinedTranscript =>
         new VoiceTranscriptUpdate(0, CommittedText, TentativeText, false).FullText;
+}
+
+public static class T3VoiceProviderParser
+{
+    public static T3VoiceProviderKind Parse(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return T3VoiceProviderKind.Environment;
+        }
+
+        return raw.Trim().ToLowerInvariant() switch
+        {
+            "openai" => T3VoiceProviderKind.OpenAi,
+            "xai" or "grok" => T3VoiceProviderKind.Xai,
+            "openrouter" => T3VoiceProviderKind.OpenRouter,
+            "elevenlabs" => T3VoiceProviderKind.ElevenLabs,
+            _ => T3VoiceProviderKind.Environment,
+        };
+    }
+
+    public static string ToId(T3VoiceProviderKind kind) => kind switch
+    {
+        T3VoiceProviderKind.OpenAi => "openai",
+        T3VoiceProviderKind.Xai => "xai",
+        T3VoiceProviderKind.OpenRouter => "openrouter",
+        T3VoiceProviderKind.ElevenLabs => "elevenlabs",
+        _ => "environment",
+    };
+
+    public static string ToDisplayName(T3VoiceProviderKind kind) => kind switch
+    {
+        T3VoiceProviderKind.OpenAi => "OpenAI (via T3 Code)",
+        T3VoiceProviderKind.Xai => "Grok Voice Transcribe (via T3 Code)",
+        T3VoiceProviderKind.OpenRouter => "OpenRouter (via T3 Code)",
+        T3VoiceProviderKind.ElevenLabs => "ElevenLabs (via T3 Code)",
+        _ => "T3 Code Server Default",
+    };
 }

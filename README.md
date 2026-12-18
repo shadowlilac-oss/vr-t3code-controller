@@ -4,15 +4,34 @@ Control [T3 Code](https://github.com/pingdotgg/t3code) from your wrist in SteamV
 
 | Thread overview | Approval prompt |
 | --- | --- |
-| ![Wrist overlay showing active threads and the live thread drawer](docs/preview.png) | ![Approval prompt open in the wrist overlay drawer](docs/preview-override.png) |
+| ![Wrist overlay showing active threads, done notification bar, and the thread drawer](docs/preview.png) | ![Approval prompt open in the wrist overlay drawer](docs/preview-override.png) |
 
-## Features
+## What it does
 
-- See your threads, their status, and your usage limits at a glance.
-- Open a thread to read replies, stop a run, or reply by voice.
-- Answer approvals and agent questions without leaving VR.
-- Start new threads by voice.
-- Mute your VRChat microphone automatically while you dictate.
+- Displays your T3 Code threads, provider logos, timers, and usage limits on your wrist.
+- Places threads waiting for input at the front and moves finished threads to the back.
+- Shows a top notification bar when a thread finishes, with buttons to settle the thread or dismiss the notice without settling.
+- Opens a thread drawer to read replies, stop a run, settle a thread, or reply by voice.
+- Handles approvals, agent questions, and new threads inside VR.
+- Mutes your VRChat microphone over OSC while you dictate.
+
+## Install
+
+1. Download the Windows setup installer from [Releases](../../releases).
+2. Run the installer. You can check the box to register SteamVR auto-launch during setup.
+3. Open T3 Code VR Wrist Controller from the Start Menu.
+
+## Setup
+
+The app opens a desktop settings window and stays in the Windows system tray. Pick your options and click Save and apply:
+
+- Set your T3 Code server address and optional access or pairing token.
+- Pick your microphone device.
+- Choose which T3 Code speech provider transcribes your voice.
+- Choose how VRChat microphone muting behaves over OSC.
+- Pick your left or right wrist, enable SteamVR auto-launch, or open a desktop preview window.
+
+All thread data and voice transcription come from your T3 Code server. You need no separate speech model.
 
 ## Requirements
 
@@ -20,44 +39,9 @@ Control [T3 Code](https://github.com/pingdotgg/t3code) from your wrist in SteamV
 - SteamVR
 - A running T3 Code server
 
-Thread data and voice transcription come from your T3 Code server. You need no provider API keys and no local speech model.
-
-## Getting started
-
-1. Download `VrT3CodeController.exe` or the portable `.zip` archive from [Releases](../../releases).
-2. Start T3 Code and SteamVR.
-3. Run `VrT3CodeController.exe`.
-
-The app connects to `http://127.0.0.1:3773` by default. If SteamVR is closed, it opens in a desktop window. Use command-line flags to override settings:
-
-```powershell
-# Connect with an access token or pairing token
-.\VrT3CodeController.exe --server http://127.0.0.1:3773 --token "<token>"
-.\VrT3CodeController.exe --server http://127.0.0.1:3773 --pair "<pairing-token>"
-
-# Run simulated threads in a desktop window without VR or a T3 Code server
-.\VrT3CodeController.exe --demo --desktop
-
-# Anchor to your right wrist
-.\VrT3CodeController.exe --hand right
-
-# Register auto-launch with SteamVR
-.\VrT3CodeController.exe --register-manifest
-```
-
-## Configuration
-
-Copy [`config/config.example.json`](config/config.example.json) to `config.json` next to `VrT3CodeController.exe` or in `%APPDATA%\VrT3CodeController\config.json` to save settings:
-
-- `serverUrl`, `accessToken`, and `pairingToken` configure the T3 Code connection. The environment variables `T3_SERVER_URL`, `T3_ACCESS_TOKEN`, and `T3_PAIRING_TOKEN` override these values.
-- `wrist.hand` accepts `"left"` or `"right"`. The remaining `wrist` fields set overlay size and glance thresholds.
-- `voice.vrcOscMuteMode` accepts `"autoMuteWhileRecording"`, `"requireAlreadyMuted"`, or `"off"`.
-
-Run `VrT3CodeController.exe --help` to list every command-line flag.
-
 ## Building from source
 
-Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windows x64, then test and publish:
+Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) on Windows x64, then run the tests and publish a self-contained binary:
 
 ```powershell
 dotnet test VrT3CodeController.sln -c Release
@@ -68,6 +52,8 @@ dotnet publish src/VrT3Code.App/VrT3Code.App.csproj `
   -p:IncludeAllContentForSelfExtract=true `
   -o publish/win-x64
 ```
+
+Install [Inno Setup 6](https://jrsoftware.org/isinfo.php) to compile `installer/VrT3CodeController.iss` into a Windows setup executable.
 
 ## License
 

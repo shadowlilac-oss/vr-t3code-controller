@@ -28,6 +28,7 @@ public sealed class OverlayApplicationLoop : IAsyncDisposable
     private readonly HitZoneRegistry _drawerHitZones = new();
     private readonly ScrollPhysics _topCardsScroll = new();
     private readonly ScrollPhysics _feedScroll = new();
+    private readonly ThreadCardAnimator _cardAnimator = new();
     private readonly ConcurrentQueue<PanelPointerInput> _pointerQueue = new();
     private readonly T3Fonts _fonts = new();
     private readonly SkiaFrameSurface _topSurface = new(PanelMetrics.TopBarWidth, PanelMetrics.TopBarHeight);
@@ -55,10 +56,20 @@ public sealed class OverlayApplicationLoop : IAsyncDisposable
         _voice.StateChanged += OnVoiceStateChanged;
     }
 
+    public event Action<BackendSnapshot>? SnapshotObserved;
+
+    public BackendSnapshot CurrentSnapshot => _backend.CurrentSnapshot;
+
+    public string HostModeName => _host.ModeName;
+
+    public IReadOnlyList<AudioInputDeviceInfo> ListMicrophones() => _voice.ListInputDevices();
+
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         await _backend.StartAsync(cancellationToken);
-        ReconcileState(_backend.CurrentSnapshot);
+        BackendSnapshot initial = _backend.CurrentSnapshot;
+        ReconcileState(initial);
+        SnapshotObserved?.Invoke(initial);
 
         await _host.RunAsync(
             (dt, nowMs, sink) => TickAsync(dt, nowMs, sink, cancellationToken),
@@ -107,6 +118,13 @@ public sealed class OverlayApplicationLoop : IAsyncDisposable
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
+        IReadOnlyList<ThreadSummary> orderedThreads = ThreadOrderingPolicy.OrderForWristBar(snapshot.Threads);
+        IReadOnlyList<AnimatedThreadCardSlot> animatedSlots = _cardAnimator.Update(
+            orderedThreads,
+            PanelMetrics.CardWidth,
+            PanelMetrics.CardGap,
+            dt);
+
         float topContentWidth = _topBarRenderer.Render(
             _topSurface.Canvas,
             snapshot,
@@ -116,7 +134,8 @@ public sealed class OverlayApplicationLoop : IAsyncDisposable
             now,
             nowMs,
             _fonts,
-            _topHitZones);
+            _topHitZones,
+            animatedSlots);
         _topCardsScroll.UpdateBounds(topContentWidth, PanelMetrics.CardsViewport.Width, autoAnchorBottom: false);
         sink.SubmitTopBar(_topSurface.GetView(), alpha: 1f);
 
@@ -238,6 +257,7 @@ public sealed class OverlayApplicationLoop : IAsyncDisposable
     private void OnBackendSnapshotChanged(BackendSnapshot snapshot)
     {
         ReconcileState(snapshot);
+        SnapshotObserved?.Invoke(snapshot);
     }
 
     private void OnVoiceStateChanged(VoiceSessionState voiceState)

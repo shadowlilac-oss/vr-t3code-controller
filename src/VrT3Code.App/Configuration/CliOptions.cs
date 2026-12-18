@@ -8,6 +8,8 @@ public sealed record CliOptions(
     bool? DemoMode,
     bool? DesktopPreview,
     string? Hand,
+    bool? StartMinimized,
+    bool NoTray,
     bool RegisterManifest,
     bool ShowHelp)
 {
@@ -20,6 +22,8 @@ public sealed record CliOptions(
         bool? demoMode = null;
         bool? desktopPreview = null;
         string? hand = null;
+        bool? startMinimized = null;
+        bool noTray = false;
         bool registerManifest = false;
         bool showHelp = false;
 
@@ -40,6 +44,12 @@ public sealed record CliOptions(
                     break;
                 case "--vr":
                     desktopPreview = false;
+                    break;
+                case "--minimized":
+                    startMinimized = true;
+                    break;
+                case "--no-tray":
+                    noTray = true;
                     break;
                 case "--register-manifest":
                     registerManifest = true;
@@ -70,25 +80,28 @@ public sealed record CliOptions(
             demoMode,
             desktopPreview,
             hand,
+            startMinimized,
+            noTray,
             registerManifest,
             showHelp);
     }
 
     public static string UsageText =>
         """
-        VrT3CodeController is a SteamVR wrist overlay for T3 Code.
+        T3 Code VR Wrist Controller
 
-        Usage:
-          VrT3CodeController.exe [options]
+        Normal launch opens the dark Settings window and system tray icon.
 
-        Options:
+        Optional command-line flags:
           --server <url>        T3 Code server base URL (default: http://127.0.0.1:3773)
           --token <token>       T3 Code Bearer access token
           --pair <token>        T3 Code bootstrap pairing token (exchanged via /oauth/token)
           --config <path>       Path to JSON config file
           --hand <left|right>   Wrist anchor hand (default: left)
-          --desktop             Run in interactive desktop preview window instead of SteamVR
-          --demo                Run offline T3 Code simulation without a live T3 Code server
+          --desktop             Open the interactive desktop preview window immediately
+          --demo                Start with offline demo threads instead of a live T3 Code server
+          --minimized           Start minimized in the Windows system tray
+          --no-tray             Run without the Settings window and system tray
           --register-manifest   Register app.vrmanifest with SteamVR for auto-launch and exit
           -h, --help            Show this help message
         """;

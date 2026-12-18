@@ -1,17 +1,19 @@
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
+using VrT3Code.Domain.Models;
 using VrT3Code.Domain.Ports;
 
 namespace VrT3Code.Audio.Capture;
 
 /// <summary>
-/// Captures default Windows communication/headset microphone audio via WASAPI
-/// and emits 16kHz mono PCM16 frames suitable for T3 Code's /ws/voice stream.
+/// Enumerates active Windows WASAPI microphones and captures 16kHz mono PCM16 frames
+/// for T3 Code's integrated voice endpoints.
 /// </summary>
 public sealed class WasapiMicCapture : IMicrophoneCapture
 {
     private readonly object _sync = new();
     private WasapiCapture? _capture;
+    private string? _selectedDeviceId;
     private int _targetSampleRateHz = 16000;
 
     public event Action<ReadOnlyMemory<byte>>? Pcm16ChunkCaptured;
@@ -29,6 +31,73 @@ public sealed class WasapiMicCapture : IMicrophoneCapture
         }
     }
 
+    public string? SelectedDeviceId
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _selectedDeviceId;
+            }
+        }
+    }
+
+    public IReadOnlyList<AudioInputDeviceInfo> ListInputDevices()
+    {
+        var result = new List<AudioInputDeviceInfo>
+        {
+            new(string.Empty, "Windows Default Microphone", IsDefault: true),
+        };
+
+        try
+        {
+            using var enumerator = new MMDeviceEnumerator();
+            string? defaultId = null;
+            try
+            {
+                using MMDevice def = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+                defaultId = def.ID;
+            }
+            catch
+            {
+                // No default capture device configured.
+            }
+
+            foreach (MMDevice dev in enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
+            {
+                using (dev)
+                {
+                    bool isDef = string.Equals(dev.ID, defaultId, StringComparison.Ordinal);
+                    result.Add(new AudioInputDeviceInfo(dev.ID, dev.FriendlyName, isDef));
+                }
+            }
+        }
+        catch
+        {
+            // Audio subsystem unavailable on headless machine; default entry remains.
+        }
+
+        return result;
+    }
+
+    public void SelectDevice(string? deviceId)
+    {
+        bool restart;
+        int rate;
+        lock (_sync)
+        {
+            _selectedDeviceId = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId.Trim();
+            restart = _capture is not null;
+            rate = _targetSampleRateHz;
+        }
+
+        if (restart)
+        {
+            Stop();
+            Start(rate);
+        }
+    }
+
     public void Start(int targetSampleRateHz = 16000)
     {
         lock (_sync)
@@ -39,8 +108,8 @@ public sealed class WasapiMicCapture : IMicrophoneCapture
             }
 
             _targetSampleRateHz = targetSampleRateHz;
-            var enumerator = new MMDeviceEnumerator();
-            MMDevice device = enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
+            using var enumerator = new MMDeviceEnumerator();
+            MMDevice device = ResolveCaptureDevice(enumerator, _selectedDeviceId);
             var capture = new WasapiCapture(device, useEventSync: true, audioBufferMillisecondsLength: 40);
             capture.DataAvailable += OnDataAvailable;
             capture.RecordingStopped += OnRecordingStopped;
@@ -78,6 +147,29 @@ public sealed class WasapiMicCapture : IMicrophoneCapture
     public void Dispose()
     {
         Stop();
+    }
+
+    private static MMDevice ResolveCaptureDevice(MMDeviceEnumerator enumerator, string? preferredId)
+    {
+        if (!string.IsNullOrWhiteSpace(preferredId))
+        {
+            try
+            {
+                MMDevice chosen = enumerator.GetDevice(preferredId);
+                if (chosen.State == DeviceState.Active)
+                {
+                    return chosen;
+                }
+
+                chosen.Dispose();
+            }
+            catch
+            {
+                // Fall back to default communications device if saved mic was unplugged.
+            }
+        }
+
+        return enumerator.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Communications);
     }
 
     private void OnDataAvailable(object? sender, WaveInEventArgs e)

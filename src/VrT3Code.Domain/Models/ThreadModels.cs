@@ -33,7 +33,9 @@ public sealed record ThreadSummary(
     DateTimeOffset? ActiveTurnStartedAt,
     DateTimeOffset LastUpdatedAt,
     int PendingRequestCount,
-    bool HasUnreadOutput);
+    bool HasUnreadOutput,
+    bool IsSettled = false,
+    string? ProviderLabelOverride = null);
 
 public sealed record ThreadTurn(
     string TurnId,

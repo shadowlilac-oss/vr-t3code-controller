@@ -59,4 +59,40 @@ public sealed class SpatialMathTests
         Assert.InRange(metrics.PaceFraction!.Value, 0.49f, 0.51f);
         Assert.Equal("2m 05s".Replace("05", "5"), DurationFormatter.FormatElapsed(TimeSpan.FromSeconds(125)));
     }
+
+    [Fact]
+    public void ThreadCardAnimatorSmoothlyGlidesDoneCardToBackInsteadOfTeleporting()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        ThreadSummary Make(string id, ThreadActivityStatus status) => new(
+            id, "e1", "dev-box", "p1", "web-client", "WC", "#f97316", id,
+            ProviderKind.Codex, "gpt-5-codex", status, null, now, 0, false);
+
+        var animator = new ThreadCardAnimator();
+        var t1 = Make("t1", ThreadActivityStatus.Working);
+        var t2 = Make("t2", ThreadActivityStatus.Working);
+        var t3 = Make("t3", ThreadActivityStatus.Working);
+
+        // Initial layout places t1 at x = 0
+        IReadOnlyList<AnimatedThreadCardSlot> initial = animator.Update(new[] { t1, t2, t3 }, cardWidth: 400f, cardGap: 14f, deltaSeconds: 0.016f);
+        Assert.Equal(0f, initial[0].VisualX);
+
+        // Reorder with t1 now at the back (index 2, targetX = 828)
+        IReadOnlyList<AnimatedThreadCardSlot> frame1 = animator.Update(new[] { t2, t3, t1 }, cardWidth: 400f, cardGap: 14f, deltaSeconds: 0.016f);
+        AnimatedThreadCardSlot movingDone = Assert.Single(frame1, s => s.Thread.ThreadId == "t1");
+        Assert.Equal(828f, movingDone.TargetX);
+        Assert.True(movingDone.VisualX > 10f && movingDone.VisualX < 700f, $"Expected smooth intermediate X, got {movingDone.VisualX}");
+        Assert.True(animator.HasActiveMotion(frame1));
+
+        // After 1 second of 60fps steps, card settles cleanly onto its target slot
+        IReadOnlyList<AnimatedThreadCardSlot> finalSlots = frame1;
+        for (int i = 0; i < 65; i++)
+        {
+            finalSlots = animator.Update(new[] { t2, t3, t1 }, cardWidth: 400f, cardGap: 14f, deltaSeconds: 0.016f);
+        }
+
+        AnimatedThreadCardSlot settledSlot = Assert.Single(finalSlots, s => s.Thread.ThreadId == "t1");
+        Assert.Equal(828f, settledSlot.VisualX);
+        Assert.False(animator.HasActiveMotion(finalSlots));
+    }
 }

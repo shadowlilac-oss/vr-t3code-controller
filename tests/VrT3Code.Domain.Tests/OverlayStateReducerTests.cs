@@ -74,4 +74,67 @@ public sealed class OverlayStateReducerTests
         state = OverlayStateReducer.ReturnToPendingOverride(state);
         Assert.Equal(DrawerMode.PendingOverride, state.ResolveDrawerMode(pendingCount: 2));
     }
+
+    [Fact]
+    public void ThreadOrderingPlacesNeedsInputFirstNormalMiddleDoneLastAndHidesSettled()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        ThreadSummary Make(string id, ThreadActivityStatus status, bool settled = false) => new(
+            id, "e1", "dev-box", "p1", "web-client", "WC", "#f97316", id,
+            ProviderKind.Codex, "gpt-5-codex", status, null, now, 0, false, IsSettled: settled);
+
+        var threads = new[]
+        {
+            Make("done-1", ThreadActivityStatus.Done),
+            Make("working-1", ThreadActivityStatus.Working),
+            Make("settled-1", ThreadActivityStatus.Done, settled: true),
+            Make("input-1", ThreadActivityStatus.NeedsInput),
+            Make("stopped-1", ThreadActivityStatus.Stopped),
+            Make("approval-1", ThreadActivityStatus.NeedsApproval),
+        };
+
+        IReadOnlyList<ThreadSummary> ordered = ThreadOrderingPolicy.OrderForWristBar(threads);
+
+        Assert.Equal(5, ordered.Count);
+        Assert.DoesNotContain(ordered, t => t.ThreadId == "settled-1");
+        Assert.Equal("approval-1", ordered[0].ThreadId);
+        Assert.Equal("input-1", ordered[1].ThreadId);
+        Assert.Equal("working-1", ordered[2].ThreadId);
+        Assert.Equal("stopped-1", ordered[3].ThreadId);
+        Assert.Equal("done-1", ordered[4].ThreadId);
+    }
+
+    [Fact]
+    public void DoneNotificationFiresOnTransitionAndDismissHidesWithoutSettling()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var working = new ThreadSummary(
+            "thr-1", "e1", "dev-box", "p1", "api-server", "AS", "#8b5cf6", "Cache cleanup",
+            ProviderKind.Antigravity, "gemini-2.5-pro", ThreadActivityStatus.Working, now, now, 0, false);
+
+        BackendSnapshot snap1 = BackendSnapshot.Empty with { IsConnected = true, Threads = new[] { working } };
+        OverlayUiState ui = OverlayStateReducer.ReconcileWithSnapshot(OverlayUiState.Initial, snap1);
+        Assert.Empty(ui.DoneNotifications);
+
+        // Transition Working -> Done emits a top notification
+        ThreadSummary done = working with { Status = ThreadActivityStatus.Done, LastUpdatedAt = now.AddSeconds(10) };
+        BackendSnapshot snap2 = snap1 with { Threads = new[] { done } };
+        ui = OverlayStateReducer.ReconcileWithSnapshot(ui, snap2);
+        DoneThreadNotification notice = Assert.Single(ui.DoneNotifications);
+        Assert.Equal("thr-1", notice.ThreadId);
+
+        // Clicking X dismisses ONLY the notification; thread stays unsettled on subsequent snapshots
+        ui = OverlayStateReducer.DismissDoneNotification(ui, "thr-1");
+        Assert.Empty(ui.DoneNotifications);
+        ui = OverlayStateReducer.ReconcileWithSnapshot(ui, snap2);
+        Assert.Empty(ui.DoneNotifications);
+        Assert.False(snap2.Threads[0].IsSettled);
+
+        // If the thread works again and finishes a second time, it notifies again
+        BackendSnapshot snap3 = snap1 with { Threads = new[] { working with { LastUpdatedAt = now.AddSeconds(20) } } };
+        ui = OverlayStateReducer.ReconcileWithSnapshot(ui, snap3);
+        BackendSnapshot snap4 = snap1 with { Threads = new[] { done with { LastUpdatedAt = now.AddSeconds(30) } } };
+        ui = OverlayStateReducer.ReconcileWithSnapshot(ui, snap4);
+        Assert.Single(ui.DoneNotifications);
+    }
 }

@@ -11,13 +11,22 @@ using VrT3Code.VrRuntime.OpenVr;
 
 namespace VrT3Code.App.Controller;
 
+public enum OverlayHostPreference
+{
+    AutoSteamVrOrStandby = 0,
+    DesktopPreview = 1,
+    AutoSteamVrOrDesktop = 2,
+}
+
 /// <summary>
 /// Composition root wiring Domain, Protocol (Live T3 Code or Demo), Audio (WASAPI + VRChat OSC),
-/// and VrRuntime (SteamVR OpenVR or Desktop Preview fallback).
+/// and VrRuntime (SteamVR OpenVR, Desktop Preview, or Standby).
 /// </summary>
 public static class ServiceComposition
 {
-    public static OverlayApplicationLoop CreateApplication(AppConfig config)
+    public static OverlayApplicationLoop CreateApplication(
+        AppConfig config,
+        OverlayHostPreference hostPreference = OverlayHostPreference.AutoSteamVrOrDesktop)
     {
         IT3Backend backend;
         IVoiceInputClient voiceClient;
@@ -29,8 +38,9 @@ public static class ServiceComposition
         }
         else
         {
+            Uri serverUri = ParseServerUri(config.ServerUrl);
             var connConfig = new T3ConnectionConfig(
-                new Uri(config.ServerUrl, UriKind.Absolute),
+                serverUri,
                 config.AccessToken,
                 config.PairingToken);
 
@@ -40,17 +50,46 @@ public static class ServiceComposition
             voiceClient = new T3VoiceStreamClient(authClient, httpVoice);
         }
 
-        IMicrophoneCapture mic = new WasapiMicCapture();
+        voiceClient.ConfigureProvider(
+            config.Voice.ResolveVoiceProvider(),
+            config.Voice.OpenRouterSpeechModel);
+
+        var mic = new WasapiMicCapture();
+        if (!string.IsNullOrWhiteSpace(config.Voice.MicrophoneDeviceId))
+        {
+            mic.SelectDevice(config.Voice.MicrophoneDeviceId);
+        }
+
         IVrcMuteBridge oscBridge = new VrcOscMuteBridge(config.Voice.ToOscConfig());
         var voiceCoordinator = new VoicePipelineCoordinator(mic, voiceClient, oscBridge, config.Voice.SampleRateHz);
 
-        IOverlayRuntimeHost host = ResolveRuntimeHost(config);
+        IOverlayRuntimeHost host = ResolveRuntimeHost(config, hostPreference);
         return new OverlayApplicationLoop(backend, voiceCoordinator, host, config.ResolveLimitsMode());
     }
 
-    private static IOverlayRuntimeHost ResolveRuntimeHost(AppConfig config)
+    public static Uri ParseServerUri(string? rawUrl)
     {
-        if (config.DesktopPreview)
+        string trimmed = string.IsNullOrWhiteSpace(rawUrl) ? "http://127.0.0.1:3773" : rawUrl.Trim();
+        if (!trimmed.Contains("://", StringComparison.Ordinal))
+        {
+            trimmed = "http://" + trimmed;
+        }
+
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? parsed)
+            ? parsed
+            : new Uri("http://127.0.0.1:3773", UriKind.Absolute);
+    }
+
+    public static string ResolveManifestPath()
+    {
+        string exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+        string candidate = Path.Combine(exeDir, "app.vrmanifest");
+        return File.Exists(candidate) ? candidate : Path.Combine(AppContext.BaseDirectory, "app.vrmanifest");
+    }
+
+    private static IOverlayRuntimeHost ResolveRuntimeHost(AppConfig config, OverlayHostPreference preference)
+    {
+        if (preference == OverlayHostPreference.DesktopPreview)
         {
             string title = config.DemoMode
                 ? "T3 Code VR Wrist Controller, Desktop Demo"
@@ -58,8 +97,7 @@ public static class ServiceComposition
             return new DesktopPreviewHost(title);
         }
 
-        // Probe SteamVR availability; fall back cleanly to Desktop Preview if SteamVR isn't running.
-        if (OpenVrOverlayHost.TryInitializeOpenVr(out string? vrError))
+        if (OpenVrOverlayHost.TryInitializeOpenVr(out _))
         {
             Valve.VR.OpenVR.Shutdown();
             return new OpenVrOverlayHost(new OpenVrHostOptions(
@@ -70,10 +108,14 @@ public static class ServiceComposition
                 HideDotThreshold: config.Wrist.HideDotThreshold));
         }
 
-        Console.WriteLine($"[VrT3Code] SteamVR unavailable ({vrError}). Launching interactive Desktop Preview window.");
+        if (preference == OverlayHostPreference.AutoSteamVrOrStandby)
+        {
+            return new StandbyRuntimeHost();
+        }
+
         string fallbackTitle = config.DemoMode
-            ? "T3 Code VR Wrist Controller, Desktop Demo, SteamVR Offline"
-            : "T3 Code VR Wrist Controller, Desktop Preview, SteamVR Offline";
+            ? "T3 Code VR Wrist Controller, Desktop Demo"
+            : "T3 Code VR Wrist Controller, Desktop Preview";
         return new DesktopPreviewHost(fallbackTitle);
     }
 }

@@ -10,6 +10,10 @@ public interface IVoiceInputClient : IAsyncDisposable
 {
     event Action<VoiceTranscriptUpdate>? TranscriptUpdated;
 
+    T3VoiceProviderKind SelectedProvider { get; }
+
+    void ConfigureProvider(T3VoiceProviderKind provider, string? openRouterModel = null);
+
     Task<VoiceServiceStatus> CheckStatusAsync(CancellationToken cancellationToken);
 
     Task StartStreamingSessionAsync(int sampleRateHz, CancellationToken cancellationToken);

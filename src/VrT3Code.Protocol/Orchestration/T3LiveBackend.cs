@@ -114,6 +114,17 @@ public sealed class T3LiveBackend : IT3Backend
         }
     }
 
+    public async Task SettleThreadAsync(string threadId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(threadId))
+        {
+            return;
+        }
+
+        JsonObject cmd = T3CommandBuilder.BuildSettleThreadCommand(threadId);
+        await DispatchCommandAsync(cmd, cancellationToken);
+    }
+
     public async Task RespondApprovalAsync(
         string threadId,
         string requestId,

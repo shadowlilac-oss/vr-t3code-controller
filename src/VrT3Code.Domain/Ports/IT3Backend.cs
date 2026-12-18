@@ -38,6 +38,8 @@ public interface IT3Backend : IAsyncDisposable
 
     Task InterruptRunAsync(string threadId, CancellationToken cancellationToken);
 
+    Task SettleThreadAsync(string threadId, CancellationToken cancellationToken);
+
     Task RespondApprovalAsync(
         string threadId,
         string requestId,

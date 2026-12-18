@@ -1,6 +1,7 @@
 using VrT3Code.App.Configuration;
 using VrT3Code.App.Controller;
 using VrT3Code.VrRuntime.OpenVr;
+using VrT3Code.VrRuntime.Settings;
 
 namespace VrT3Code.App;
 
@@ -11,21 +12,14 @@ public static class Program
         CliOptions cli = CliOptions.Parse(args);
         if (cli.ShowHelp)
         {
-            Console.WriteLine(CliOptions.UsageText);
+            DarkThemeHelper.ShowHelpDialog("T3 Code VR Wrist Controller", CliOptions.UsageText);
             return 0;
         }
 
         if (cli.RegisterManifest)
         {
-            string exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
-            string manifestPath = Path.Combine(exeDir, "app.vrmanifest");
-            if (!File.Exists(manifestPath))
-            {
-                manifestPath = Path.Combine(AppContext.BaseDirectory, "app.vrmanifest");
-            }
-
-            (bool ok, string msg) = VrManifestRegistrar.RegisterManifest(manifestPath, enableAutoLaunch: true);
-            Console.WriteLine(msg);
+            string manifestPath = ServiceComposition.ResolveManifestPath();
+            (bool ok, _) = VrManifestRegistrar.RegisterManifest(manifestPath, enableAutoLaunch: true);
             return ok ? 0 : 1;
         }
 
@@ -37,12 +31,12 @@ public static class Program
             cts.Cancel();
         };
 
-        await using OverlayApplicationLoop app = ServiceComposition.CreateApplication(config);
-        Console.WriteLine(config.DemoMode
-            ? "[VrT3Code] Starting in Demo simulation mode."
-            : $"[VrT3Code] Connecting strictly to T3 Code server at {config.ServerUrl}");
+        using var controller = new RuntimeController(
+            config,
+            cli.ConfigPath,
+            enableTrayUi: !cli.NoTray);
 
-        await app.RunAsync(cts.Token);
+        await controller.RunAsync(cts.Token);
         return 0;
     }
 }

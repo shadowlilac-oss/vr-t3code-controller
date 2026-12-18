@@ -4,12 +4,40 @@ namespace VrT3Code.App.Configuration;
 
 public static class AppConfigLoader
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    private static readonly JsonSerializerOptions ReadOptions = new()
     {
         PropertyNameCaseInsensitive = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
     };
+
+    private static readonly JsonSerializerOptions WriteOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    public static string GetDefaultUserConfigPath() =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "VrT3CodeController",
+            "config.json");
+
+    public static void Save(AppConfig config, string? explicitPath = null)
+    {
+        string targetPath = string.IsNullOrWhiteSpace(explicitPath)
+            ? GetDefaultUserConfigPath()
+            : explicitPath;
+
+        string? directory = Path.GetDirectoryName(targetPath);
+        if (!string.IsNullOrWhiteSpace(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        string json = JsonSerializer.Serialize(config, WriteOptions);
+        File.WriteAllText(targetPath, json);
+    }
 
     public static AppConfig Load(CliOptions cli)
     {
@@ -59,6 +87,11 @@ public static class AppConfigLoader
             config.DesktopPreview = cli.DesktopPreview.Value;
         }
 
+        if (cli.StartMinimized.HasValue)
+        {
+            config.StartMinimized = cli.StartMinimized.Value;
+        }
+
         if (!string.IsNullOrWhiteSpace(cli.Hand))
         {
             config.Wrist.Hand = cli.Hand.Trim();
@@ -73,9 +106,9 @@ public static class AppConfigLoader
         string[] candidates =
         {
             explicitPath ?? string.Empty,
+            GetDefaultUserConfigPath(),
             Path.Combine(exeDir, "config.json"),
             Path.Combine(AppContext.BaseDirectory, "config.json"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "VrT3CodeController", "config.json"),
         };
 
         foreach (string path in candidates)
@@ -88,7 +121,7 @@ public static class AppConfigLoader
             try
             {
                 string json = File.ReadAllText(path);
-                return JsonSerializer.Deserialize<AppConfig>(json, JsonOptions);
+                return JsonSerializer.Deserialize<AppConfig>(json, ReadOptions);
             }
             catch
             {

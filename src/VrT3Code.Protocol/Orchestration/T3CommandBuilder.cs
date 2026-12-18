@@ -86,6 +86,20 @@ public static class T3CommandBuilder
         ["threadId"] = threadId,
     };
 
+    public static JsonObject BuildSettleThreadCommand(
+        string threadId,
+        string? commandId = null,
+        DateTimeOffset? settledAt = null)
+    {
+        return new JsonObject
+        {
+            ["type"] = "thread.settle",
+            ["commandId"] = commandId ?? NewId("cmd"),
+            ["threadId"] = threadId,
+            ["settledAt"] = (settledAt ?? DateTimeOffset.UtcNow).ToString("O"),
+        };
+    }
+
     public static JsonObject BuildApprovalResponseCommand(
         string threadId,
         string requestId,

@@ -85,6 +85,23 @@ public static class ThreadDrawerRenderer
 
         float rightLimit = closeRect.Left - 14f;
 
+        // VR-sized Settle button next to Close for any active/done thread
+        if (thread is not null && !thread.IsSettled)
+        {
+            bool isDone = thread.Status == ThreadActivityStatus.Done;
+            var settleRect = new SKRect(rightLimit - 122f, 12f, rightLimit, 60f);
+            SKColor settleBg = isDone
+                ? (hoveredZoneId == "drawer-settle" ? T3Palette.WithAlpha(T3Palette.StatusDone, 62) : T3Palette.WithAlpha(T3Palette.StatusDone, 36))
+                : (hoveredZoneId == "drawer-settle" ? T3Palette.CardHoverBackground : T3Palette.CardBackground);
+            SKColor settleBorder = isDone ? T3Palette.StatusDone : T3Palette.BorderStrong;
+            SKColor settleText = isDone ? T3Palette.StatusDone : T3Palette.TextPrimary;
+
+            CanvasPrimitives.DrawRoundedSurface(canvas, settleRect, 11f, settleBg, settleBorder, 1.5f);
+            CanvasPrimitives.DrawCenteredText(canvas, "Settle", settleRect.MidX, settleRect.MidY, fonts.BodyMedium, settleText);
+            hitZones.RegisterRect("drawer-settle", HitActionKind.SettleThread, settleRect, thread.ThreadId);
+            rightLimit = settleRect.Left - 12f;
+        }
+
         // When peeking behind pending inputs, render a high-visibility VR "Input (N)" button to jump right back
         if (pendingCount > 0)
         {

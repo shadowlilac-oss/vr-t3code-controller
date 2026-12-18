@@ -4,6 +4,7 @@
   "pairingToken": "",
   "demoMode": false,
   "desktopPreview": false,
+  "startMinimized": false,
   "limitsMode": "active",
   "wrist": {
     "hand": "left",
@@ -13,6 +14,9 @@
     "hideDotThreshold": 0.44
   },
   "voice": {
+    "microphoneDeviceId": "",
+    "voiceProvider": "environment",
+    "openRouterSpeechModel": "openai/whisper-large-v3-turbo",
     "sampleRateHz": 16000,
     "preferPcm16": true,
     "vrcOscMuteMode": "autoMuteWhileRecording",

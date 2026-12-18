@@ -25,6 +25,8 @@ public sealed class T3VoiceStreamClient : IVoiceInputClient
     private int _sampleRateHz = 16000;
     private bool _usingHttpFallback;
     private string _latestText = string.Empty;
+    private T3VoiceProviderKind _selectedProvider = T3VoiceProviderKind.Environment;
+    private string? _openRouterModel;
 
     public T3VoiceStreamClient(T3AuthClient authClient, T3CloudVoiceFallbackClient httpFallback)
     {
@@ -33,6 +35,14 @@ public sealed class T3VoiceStreamClient : IVoiceInputClient
     }
 
     public event Action<VoiceTranscriptUpdate>? TranscriptUpdated;
+
+    public T3VoiceProviderKind SelectedProvider => _selectedProvider;
+
+    public void ConfigureProvider(T3VoiceProviderKind provider, string? openRouterModel = null)
+    {
+        _selectedProvider = provider;
+        _openRouterModel = openRouterModel;
+    }
 
     public Task<VoiceServiceStatus> CheckStatusAsync(CancellationToken cancellationToken)
     {
@@ -45,6 +55,13 @@ public sealed class T3VoiceStreamClient : IVoiceInputClient
         _sampleRateHz = sampleRateHz;
         _latestText = string.Empty;
         _usingHttpFallback = false;
+
+        // T3 Code cloud speech providers (OpenAI, xAI, OpenRouter, ElevenLabs) use T3 Code's HTTP proxy
+        if (_selectedProvider != T3VoiceProviderKind.Environment)
+        {
+            await SwitchToHttpFallbackAsync();
+            return;
+        }
 
         try
         {
@@ -137,7 +154,12 @@ public sealed class T3VoiceStreamClient : IVoiceInputClient
                 return string.Empty;
             }
 
-            string text = await _httpFallback.TranscribePcm16ViaT3HttpAsync(pcm, _sampleRateHz, cancellationToken);
+            string text = await _httpFallback.TranscribePcm16ViaT3HttpAsync(
+                pcm,
+                _sampleRateHz,
+                _selectedProvider,
+                _openRouterModel,
+                cancellationToken);
             TranscriptUpdated?.Invoke(new VoiceTranscriptUpdate(1, text, string.Empty, IsFinal: true));
             return text;
         }

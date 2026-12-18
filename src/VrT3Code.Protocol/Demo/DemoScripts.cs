@@ -127,4 +127,12 @@ public static class DemoScripts
         new(1800, DemoStepAction.AppendAssistantParagraph, "Applied your glance-fade and VRChat OSC defaults and verified all unit tests pass."),
         new(1500, DemoStepAction.CompleteTurn),
     };
+
+    public static IReadOnlyList<DemoScriptStep> BuildQuickBenchmarkScript() => new DemoScriptStep[]
+    {
+        new(1600, DemoStepAction.StartLiveTool, "cargo bench --bench log_parser", ToolStepKind.Command),
+        new(2400, DemoStepAction.FinishLiveToolIntoGroup, "cargo bench --bench log_parser", ToolStepKind.Command, ToolStepStatus.Done, "790 MB/s (+92%)"),
+        new(1400, DemoStepAction.AppendAssistantParagraph, "Pooled buffer decoding raised throughput from `410 MB/s` to `790 MB/s` with zero heap allocations per line."),
+        new(1100, DemoStepAction.CompleteTurn),
+    };
 }

@@ -55,4 +55,58 @@ public sealed class TopBarRendererTests
             Assert.True(zone.Bounds.Height >= 44f, $"Zone {zone.ZoneId} too short for VR tap ({zone.Bounds.Height}px).");
         }
     }
+
+    [Fact]
+    public void RendersDoneNotificationBarWithVrSizedSettleAndDismissHitZones()
+    {
+        using var bmp = new SKBitmap(PanelMetrics.TopBarWidth, PanelMetrics.TopBarHeight);
+        using var canvas = new SKCanvas(bmp);
+        using var fonts = new T3Fonts();
+        var renderer = new TopBarRenderer();
+        var hitZones = new HitZoneRegistry();
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var notice = new DoneThreadNotification("done-t2", "t2", "web-client", "WC", "#f97316", "Verify voice stream framing", now);
+        OverlayUiState ui = OverlayUiState.Initial with { DoneNotifications = new[] { notice } };
+
+        renderer.Render(canvas, BackendSnapshot.Empty with { IsConnected = true }, ui, 0f, null, now, 1000, fonts, hitZones);
+
+        HitZone openZone = Assert.Single(hitZones.Zones, z => z.Action == HitActionKind.SelectThread && z.TargetId == "t2");
+        HitZone settleZone = Assert.Single(hitZones.Zones, z => z.Action == HitActionKind.SettleDoneNotification && z.TargetId == "t2");
+        HitZone dismissZone = Assert.Single(hitZones.Zones, z => z.Action == HitActionKind.DismissDoneNotification && z.TargetId == "t2");
+
+        Assert.True(settleZone.Bounds.Height >= 44f);
+        Assert.True(dismissZone.Bounds.Height >= 44f);
+        Assert.True(openZone.Bounds.Right <= settleZone.Bounds.Left);
+        Assert.True(settleZone.Bounds.Right <= dismissZone.Bounds.Left);
+    }
+
+    [Fact]
+    public void DrawsAllOfficialT3CodeProviderLogosWithoutThrowing()
+    {
+        using var fonts = new T3Fonts();
+        foreach (ProviderKind provider in Enum.GetValues<ProviderKind>())
+        {
+            using var bmp = new SKBitmap(64, 64);
+            using var canvas = new SKCanvas(bmp);
+            canvas.Clear(SKColors.Transparent);
+
+            ProviderLogoDrawer.Draw(canvas, provider, cx: 32f, cy: 32f, size: 36f, customLabel: "CustomAgent", fonts: fonts);
+
+            bool drewVisiblePixel = false;
+            for (int y = 0; y < 64 && !drewVisiblePixel; y++)
+            {
+                for (int x = 0; x < 64; x++)
+                {
+                    if (bmp.GetPixel(x, y).Alpha > 20)
+                    {
+                        drewVisiblePixel = true;
+                        break;
+                    }
+                }
+            }
+
+            Assert.True(drewVisiblePixel, $"Provider logo {provider} rendered no visible pixels.");
+        }
+    }
 }

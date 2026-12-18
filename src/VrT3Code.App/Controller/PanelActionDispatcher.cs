@@ -56,6 +56,23 @@ public sealed class PanelActionDispatcher
             case HitActionKind.CloseDrawer:
                 return OverlayStateReducer.CloseDrawer(uiState);
 
+            case HitActionKind.SettleThread when !string.IsNullOrWhiteSpace(hit.TargetId):
+            {
+                await _backend.SettleThreadAsync(hit.TargetId, cancellationToken);
+                OverlayUiState dismissed = OverlayStateReducer.DismissDoneNotification(uiState, hit.TargetId);
+                return OverlayStateReducer.CloseDrawer(dismissed);
+            }
+
+            case HitActionKind.SettleDoneNotification when !string.IsNullOrWhiteSpace(hit.TargetId):
+            {
+                await _backend.SettleThreadAsync(hit.TargetId, cancellationToken);
+                return OverlayStateReducer.DismissDoneNotification(uiState, hit.TargetId);
+            }
+
+            case HitActionKind.DismissDoneNotification when !string.IsNullOrWhiteSpace(hit.TargetId):
+                // Strictly hide the notification banner only; NEVER settle the thread.
+                return OverlayStateReducer.DismissDoneNotification(uiState, hit.TargetId);
+
             case HitActionKind.PeekBehindOverride:
                 _feedScroll.JumpToBottom();
                 return OverlayStateReducer.PeekBehindOverride(uiState, hit.TargetId);

@@ -59,18 +59,21 @@ public static class ThreadCardRenderer
         float titleMaxW = rect.Width - 40f;
         List<string> titleLines = TextWrapHelper.WrapLines(thread.Title, fonts.CardTitle, titleMaxW, maxLines: 2);
         float titleY = rect.Top + 106f;
+        SKColor titleColor = thread.Status == ThreadActivityStatus.Done && !isSelected
+            ? T3Palette.TextSecondary
+            : T3Palette.TextPrimary;
         for (int i = 0; i < titleLines.Count; i++)
         {
-            CanvasPrimitives.DrawTextLeft(canvas, titleLines[i], titleLeft, titleY + (i * 34f), fonts.CardTitle, T3Palette.TextPrimary);
+            CanvasPrimitives.DrawTextLeft(canvas, titleLines[i], titleLeft, titleY + (i * 34f), fonts.CardTitle, titleColor);
         }
 
-        // Bottom row: Server-rack icon + Environment name on left, Provider mark on right
+        // Bottom row: Server-rack icon + Environment name on left, official T3 Code Provider mark on right
         float botY = rect.Bottom - 30f;
         VectorIcons.DrawServerRack(canvas, rect.Left + 20f, botY - 10f, 20f, T3Palette.TextMuted);
         string envName = TextWrapHelper.Ellipsize(thread.EnvironmentName, fonts.Small, rect.Width - 110f);
         CanvasPrimitives.DrawVerticallyCenteredLeftText(canvas, envName, rect.Left + 48f, botY, fonts.Small, T3Palette.TextSecondary);
 
-        ProviderLogoDrawer.Draw(canvas, thread.Provider, rect.Right - 34f, botY, 28f);
+        ProviderLogoDrawer.Draw(canvas, thread.Provider, rect.Right - 34f, botY, 28f, thread.ProviderLabelOverride, fonts);
 
         // Register visible clipped hit zone within the card viewport
         SKRect clipped = SKRect.Intersect(rect, PanelMetrics.CardsViewport);

@@ -22,6 +22,12 @@ public sealed class WristOverlayConfig
 
 public sealed class VoiceOverlayConfig
 {
+    public string MicrophoneDeviceId { get; set; } = string.Empty;
+
+    public string VoiceProvider { get; set; } = "environment";
+
+    public string OpenRouterSpeechModel { get; set; } = "openai/whisper-large-v3-turbo";
+
     public int SampleRateHz { get; set; } = 16000;
 
     public bool PreferPcm16 { get; set; } = true;
@@ -33,6 +39,8 @@ public sealed class VoiceOverlayConfig
     public int VrcOscSendPort { get; set; } = 9000;
 
     public int VrcOscListenPort { get; set; } = 9001;
+
+    public T3VoiceProviderKind ResolveVoiceProvider() => T3VoiceProviderParser.Parse(VoiceProvider);
 
     public VrcOscConfig ToOscConfig()
     {
@@ -58,6 +66,8 @@ public sealed class AppConfig
     public bool DemoMode { get; set; }
 
     public bool DesktopPreview { get; set; }
+
+    public bool StartMinimized { get; set; }
 
     public string LimitsMode { get; set; } = "active";
 

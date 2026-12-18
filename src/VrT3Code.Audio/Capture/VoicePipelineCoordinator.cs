@@ -40,6 +40,13 @@ public sealed class VoicePipelineCoordinator : IAsyncDisposable
 
     public bool IsActive => _state.State is VoiceCaptureState.Connecting or VoiceCaptureState.Recording or VoiceCaptureState.Transcribing;
 
+    public IReadOnlyList<AudioInputDeviceInfo> ListInputDevices() => _mic.ListInputDevices();
+
+    public void SelectMicrophone(string? deviceId) => _mic.SelectDevice(deviceId);
+
+    public void ConfigureVoiceProvider(T3VoiceProviderKind provider, string? openRouterModel = null) =>
+        _voiceClient.ConfigureProvider(provider, openRouterModel);
+
     public async Task StartRecordingAsync(
         VoiceTargetKind targetKind,
         string? targetThreadId,

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows.Forms;
 using VrT3Code.Domain.Ports;
+using VrT3Code.VrRuntime.Settings;
 
 namespace VrT3Code.VrRuntime.Desktop;
 
@@ -29,9 +30,7 @@ public sealed class DesktopPreviewHost : IOverlayRuntimeHost
         {
             try
             {
-                Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
+                DarkThemeHelper.EnsureWinFormsInitialized();
 
                 using var form = new DesktopPreviewForm(_windowTitle, onPointerInput);
                 var sink = new DesktopFrameSink(form);

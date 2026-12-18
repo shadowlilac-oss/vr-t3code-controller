@@ -36,7 +36,7 @@ jobs:
       - name: Run unit, rendering, and architecture tests
         run: dotnet test VrT3CodeController.sln -c Release --no-build --logger trx --results-directory TestResults
 
-      - name: Publish self-contained win-x64 executable
+      - name: Publish self-contained win-x64 application
         shell: pwsh
         run: |
           dotnet publish src/VrT3Code.App/VrT3Code.App.csproj `
@@ -51,11 +51,33 @@ jobs:
 
           Compress-Archive -Path artifacts/win-x64/* -DestinationPath artifacts/vr-t3code-controller-win-x64.zip -Force
 
-      - name: Upload win-x64 portable build artifact
+      - name: Build Windows Setup installer
+        shell: pwsh
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue)?.Source
+          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+
+          $publishDir = (Resolve-Path "artifacts/win-x64").Path
+          $outputDir = (Resolve-Path "artifacts").Path
+          & $iscc `
+            "/DAppVersion=0.1.0" `
+            "/DPublishDir=$publishDir" `
+            "/DOutputDir=$outputDir" `
+            "/DOutputBaseName=VrT3CodeController-Setup-win-x64" `
+            "installer/VrT3CodeController.iss"
+
+      - name: Upload win-x64 installer and portable artifacts
         uses: actions/upload-artifact@v4
         with:
           name: vr-t3code-controller-win-x64
           path: |
+            artifacts/VrT3CodeController-Setup-win-x64.exe
             artifacts/vr-t3code-controller-win-x64.zip
             artifacts/win-x64/VrT3CodeController.exe
           retention-days: 14

@@ -83,12 +83,15 @@ public sealed class TimelineDrawerRendererTests
         Assert.True(contentH > 0f);
         HitZone mic = Assert.Single(zones.Zones, z => z.Action == HitActionKind.ToggleVoiceRecord);
         HitZone stop = Assert.Single(zones.Zones, z => z.Action == HitActionKind.StopActiveRun);
+        HitZone settle = Assert.Single(zones.Zones, z => z.Action == HitActionKind.SettleThread && z.TargetId == "thr-1");
+        HitZone close = Assert.Single(zones.Zones, z => z.Action == HitActionKind.CloseDrawer);
 
         // Stop button MUST be identical size to STT button and positioned directly underneath it
         Assert.Equal(mic.Bounds.Width, stop.Bounds.Width);
         Assert.Equal(mic.Bounds.Height, stop.Bounds.Height);
         Assert.Equal(mic.Bounds.MidX, stop.Bounds.MidX);
         Assert.True(stop.Bounds.Top > mic.Bounds.Bottom, "Stop button must sit underneath the STT mic button.");
+        Assert.True(settle.Bounds.Right < close.Bounds.Left, "Settle button must sit cleanly beside Close in the header.");
 
         foreach (HitZone zone in zones.Zones)
         {

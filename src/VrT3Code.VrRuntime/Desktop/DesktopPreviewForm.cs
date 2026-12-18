@@ -2,18 +2,19 @@ using System.Drawing;
 using System.Windows.Forms;
 using VrT3Code.Domain.Ports;
 using VrT3Code.Rendering.Layout;
+using VrT3Code.VrRuntime.Settings;
 
 namespace VrT3Code.VrRuntime.Desktop;
 
 /// <summary>
 /// Clean dark desktop preview window showing the exact Top Base Bar and Bottom Hinged Drawer.
-/// Used when --desktop is passed or when SteamVR is not currently active.
+/// Used when --desktop is passed or when opened from the Settings window or system tray.
 /// </summary>
 public sealed class DesktopPreviewForm : Form
 {
     private const int Pad = 14;
     private const int Gap = 10;
-    private const float ScaleFactor = 0.62f;
+    private const float ScaleFactor = 0.56f;
 
     private readonly DesktopPanelControl _topBarControl;
     private readonly DesktopPanelControl _drawerControl;
@@ -27,6 +28,7 @@ public sealed class DesktopPreviewForm : Form
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         DoubleBuffered = true;
+        HandleCreated += (_, _) => DarkThemeHelper.EnableDarkTitleBar(this);
 
         int topW = (int)MathF.Round(PanelMetrics.TopBarWidth * ScaleFactor);
         int topH = (int)MathF.Round(PanelMetrics.TopBarHeight * ScaleFactor);

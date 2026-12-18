@@ -22,9 +22,24 @@ public sealed class DemoVoiceSimulator : IVoiceInputClient
 
     public event Action<VoiceTranscriptUpdate>? TranscriptUpdated;
 
+    public T3VoiceProviderKind SelectedProvider { get; private set; } = T3VoiceProviderKind.Environment;
+
+    public void ConfigureProvider(T3VoiceProviderKind provider, string? openRouterModel = null)
+    {
+        SelectedProvider = provider;
+    }
+
     public Task<VoiceServiceStatus> CheckStatusAsync(CancellationToken cancellationToken)
     {
-        return Task.FromResult(new VoiceServiceStatus(true, true, "T3 Code Voice (Demo)", null));
+        var options = new T3VoiceProviderOption[]
+        {
+            new(T3VoiceProviderKind.Environment, "environment", T3VoiceProviderParser.ToDisplayName(T3VoiceProviderKind.Environment), true),
+            new(T3VoiceProviderKind.OpenAi, "openai", T3VoiceProviderParser.ToDisplayName(T3VoiceProviderKind.OpenAi), true),
+            new(T3VoiceProviderKind.Xai, "xai", T3VoiceProviderParser.ToDisplayName(T3VoiceProviderKind.Xai), false),
+            new(T3VoiceProviderKind.OpenRouter, "openrouter", T3VoiceProviderParser.ToDisplayName(T3VoiceProviderKind.OpenRouter), false),
+            new(T3VoiceProviderKind.ElevenLabs, "elevenlabs", T3VoiceProviderParser.ToDisplayName(T3VoiceProviderKind.ElevenLabs), false),
+        };
+        return Task.FromResult(new VoiceServiceStatus(true, true, T3VoiceProviderParser.ToDisplayName(SelectedProvider), null, options));
     }
 
     public Task StartStreamingSessionAsync(int sampleRateHz, CancellationToken cancellationToken)
